@@ -1,0 +1,48 @@
+{
+    "title": "قيّم o2cord · Rate o2cord",
+    "text": "رأيك يهمنا.",
+    "items": [
+        {
+            "id": "usage1",
+            "type": "stars",
+            "label": "استخدامك لـ o2cord",
+            "required": true
+        },
+        {
+            "id": "instal",
+            "type": "stars",
+            "label": "طريقة التحميل",
+            "required": true
+        },
+        {
+            "id": "plugin",
+            "type": "stars",
+            "label": "البلقنات · Plugins",
+            "required": true
+        },
+        {
+            "id": "look01",
+            "type": "stars",
+            "label": "شكل o2cord",
+            "required": true
+        },
+        {
+            "id": "themes",
+            "type": "stars",
+            "label": "الثيمات · Themes",
+            "required": true
+        },
+        {
+            "id": "liked1",
+            "type": "text",
+            "label": "وش أكثر شي عجبك؟ ·",
+            "required": false
+        },
+        {
+            "id": "change",
+            "type": "text",
+            "label": "وش نصلح أو نضيف؟",
+            "required": false
+        }
+    ]
+}
