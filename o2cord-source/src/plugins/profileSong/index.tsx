@@ -12,8 +12,10 @@
  * o2cord user reads that list and hears it on the matching profile; anyone can
  * turn the sound off with the "Don't play profile songs" switch.
  *
- * _core/o2ProfilePopout mounts SongTrigger (below) inside the profile popout: it
- * starts the song when the popout opens and fades it out when it closes.
+ * _core/o2ProfilePopout mounts SongTrigger (below) on every profile card it finds
+ * on screen (a person's popout and a bot's are different Discord components, so it
+ * looks at the cards themselves): the song starts when the card opens and fades out
+ * when it closes.
  */
 
 import * as DataStore from "@api/DataStore";
@@ -66,6 +68,7 @@ async function load() {
 }
 
 const songFor = (id: string) => songs[id] ?? published[id];
+export const hasSong = (id: string) => isPluginEnabled("ProfileSong") && !!songFor(id);
 
 async function save(next: Record<string, Song>) {
     songs = next;
@@ -114,7 +117,7 @@ function play(song: Song) {
     playing.timer = setTimeout(() => { if (current === playing) stop(900); }, Math.min(MAX_SECONDS, song.length) * 1000);
 }
 
-// mounted inside the profile popout by _core/o2ProfilePopout (shared with ProfileFrame)
+// mounted on a profile card by _core/o2ProfilePopout (shared with ProfileFrame)
 export function SongTrigger({ user }: { user?: User; }) {
     useEffect(() => {
         if (!isPluginEnabled("ProfileSong")) return;

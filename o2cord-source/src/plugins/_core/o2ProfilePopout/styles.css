@@ -238,3 +238,69 @@
 @keyframes o2-checker-bob {
     50% { transform: translateY(-3px); }
 }
+
+/* ---- Ink: Ryder's entrance. The burst plays once, each time the card opens ---- */
+.o2-ink-run {
+    animation: o2-frame-run 4s linear infinite;
+    filter: drop-shadow(0 0 3px #fff);
+}
+
+.o2-ink-burst {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    animation: o2-ink-clear 1.9s ease-in forwards;
+}
+
+.o2-ink-splat {
+    transform: scale(0);
+    animation: o2-ink-hit 0.38s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
+}
+
+@keyframes o2-ink-hit {
+    to { transform: scale(1); }
+}
+
+@keyframes o2-ink-clear {
+    0%, 62% { opacity: 0.96; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(46px); visibility: hidden; }
+}
+
+.o2-ink-drip {
+    position: absolute;
+    top: 3px;
+    width: 7px;
+    border-radius: 0 0 7px 7px;
+    transform-origin: top;
+    animation: o2-ink-drip 3.4s ease-in-out infinite;
+}
+
+@keyframes o2-ink-drip {
+    0%, 100% { transform: scaleY(0.35); }
+    60% { transform: scaleY(1); }
+}
+
+.o2-ink-tag {
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-3deg);
+    padding: 1px 12px;
+    border-radius: 999px;
+    background: #a8f20a;
+    color: #17240a;
+    font: 900 12px/16px var(--font-display, sans-serif);
+    letter-spacing: 2px;
+    box-shadow: 0 0 10px rgb(168 242 10 / 60%);
+    animation: o2-ink-drop 0.5s 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) backwards;
+}
+
+@keyframes o2-ink-drop {
+    from { opacity: 0; transform: translateX(-50%) rotate(-3deg) scale(2.4, 0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o2-ink-burst { display: none; }
+    .o2-ink-drip, .o2-ink-run, .o2-ink-tag { animation: none; }
+}

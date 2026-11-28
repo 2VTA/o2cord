@@ -1,4 +1,4 @@
-// Vencord public-20261128085715
+// Vencord public-20261128171633
 // Standalone: false
 // Platform: win32
 // Updater Disabled: false

@@ -10,10 +10,12 @@
 
 import * as DataStore from "@api/DataStore";
 import { fetchWithGithubFallback } from "@utils/githubFallbackFetch";
+import { UserStore } from "@webpack/common";
 
 export const PROFILE_FRAME_OWNER_ID = "719085334989897750";
 
 export const PROFILE_FRAMES = [
+    { id: "ink", name: "Ink", hint: "ink splats burst over the card when it opens, then a pink & lime edge that drips" },
     { id: "terminal", name: "Terminal", hint: "black & white retro, running light, scan line, > O2 _" },
     { id: "chibi", name: "Chibi", hint: "orange & pink glowing edge, sparkles, the little headphones girl peeking over the top" },
     { id: "smoke", name: "Smoke", hint: "black frame with silver corners, white smoke rising, RYDER on top" },
@@ -25,6 +27,7 @@ export type ProfileFrameId = typeof PROFILE_FRAMES[number]["id"];
 export const DEFAULT_PROFILE_FRAME: ProfileFrameId = "terminal";
 export const PROFILE_FRAME_CHANGED_EVENT = "o2cord-profile-frame-changed";
 const KEY = "o2cord-profile-frame";
+const SEEN_KEY = "o2cord-profile-frame-published";
 
 // Discord removes window.localStorage, so the choice lives in the o2cord DataStore (IndexedDB)
 // and is mirrored in memory for the synchronous reads the profile card needs.
@@ -89,7 +92,19 @@ async function refreshPublishedFrames() {
             remote = next;
             window.dispatchEvent(new CustomEvent(PROFILE_FRAME_CHANGED_EVENT, { detail: "remote" }));
         }
+        await followPublished(next[PROFILE_FRAME_OWNER_ID]);
     } catch { /* offline or nothing published yet - the default frame stays */ }
+}
+
+// On the owner's own client the local choice wins, until the published one CHANGES: that means he switched it
+// somewhere else (Marie's website), so his own card follows.
+async function followPublished(published: ProfileFrameId | undefined) {
+    if (!published || UserStore.getCurrentUser()?.id !== PROFILE_FRAME_OWNER_ID) return;
+    const seen = await DataStore.get(SEEN_KEY);
+    if (seen === published) return;
+    await DataStore.set(SEEN_KEY, published);
+    // the first look only notes what is published: it must not change a card he has been seeing as it is
+    if (seen !== undefined && published !== current) setOwnProfileFrame(published);
 }
 
 /** Starts reading the published frames (call once when the plugin starts). */

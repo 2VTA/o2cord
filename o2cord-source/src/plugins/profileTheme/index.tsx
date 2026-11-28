@@ -985,8 +985,12 @@ function applyFrame(element: HTMLElement, imageUrl: string, frame: ThemeFrame | 
 // The big profile window: the picture fills it edge to edge. A picture close to the window's shape is stretched to it,
 // so all of it shows; a much taller or wider one would be badly deformed, so it covers the window and loses the rest.
 const MAX_FULL_STRETCH = 1.35;
+// Callie's and Marie's square pictures look narrow when stretched to the tall window, so theirs is drawn a bit wider
+// than the window (a little of each side is cut)
+const WIDER_USERS = new Set(["1538029895601623100", "1567843790868189224"]);
+const WIDER_BY = "116%";
 
-function applyFullWindowPicture(element: HTMLElement, layer: HTMLElement, imageUrl: string, isFull: boolean) {
+function applyFullWindowPicture(element: HTMLElement, layer: HTMLElement, imageUrl: string, isFull: boolean, userId: string) {
     if (!isFull) {
         if (layer.style.getPropertyValue("background-size")) layer.style.removeProperty("background-size");
         if (layer.style.getPropertyValue("background-position")) layer.style.removeProperty("background-position");
@@ -997,7 +1001,7 @@ function applyFullWindowPicture(element: HTMLElement, layer: HTMLElement, imageU
     const { offsetWidth: width, offsetHeight: height } = element;
     const stretch = dims && width && height ? (width / height) / (dims.w / dims.h) : Infinity;
     // two values each: the dark layer first, then the picture
-    const size = Math.max(stretch, 1 / stretch) <= MAX_FULL_STRETCH ? "cover, 100% 100%" : "cover, cover";
+    const size = Math.max(stretch, 1 / stretch) > MAX_FULL_STRETCH ? "cover, cover" : `cover, ${WIDER_USERS.has(userId) ? WIDER_BY : "100%"} 100%`;
     if (layer.style.getPropertyValue("background-size") !== size)
         layer.style.setProperty("background-size", size, "important");
     // a covering picture keeps its top (where the face usually is)
@@ -1049,7 +1053,7 @@ function applyTargetFallback({ element, userId, imageUrl, frame }: ProfileThemeT
         const combinedImage = `${kind === "full" ? FULL_IMAGE_SCRIM_GRADIENT : IMAGE_SCRIM_GRADIENT}, ${imageValue}`;
         if (layer.style.getPropertyValue("background-image") !== combinedImage)
             layer.style.setProperty("background-image", combinedImage, "important");
-        applyFullWindowPicture(element, layer, imageUrl, kind === "full");
+        applyFullWindowPicture(element, layer, imageUrl, kind === "full", userId);
     }
 
     // the editor's position is for the small card only, the big window fills itself with the picture;

@@ -3,16 +3,13 @@
  * Copyright (c) 2026 Ryder
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * One hook into the profile popout for o2cord's own extras, so they don't fight
- * over the same spot: ProfileSong's player and the profile frames. Each extra
- * renders nothing visible inside the popout itself (the frame draws on the
- * popout's outer box through a portal).
+ * One place that finds profile cards on screen for o2cord's own extras, so they
+ * don't fight over the same spot: ProfileSong's player and the profile frames.
  */
 
 import "./styles.css";
 
-import ErrorBoundary from "@components/ErrorBoundary";
-import { SongTrigger } from "@plugins/profileSong";
+import { hasSong, SongTrigger } from "@plugins/profileSong";
 import { Devs } from "@utils/constants";
 import { getOwnProfileFrame, getPublishedProfileFrame, loadOwnProfileFrame, PROFILE_FRAME_CHANGED_EVENT, PROFILE_FRAME_OWNER_ID, type ProfileFrameId, startPublishedFrames, stopPublishedFrames } from "@utils/o2ProfileFrame";
 import definePlugin from "@utils/types";
@@ -155,6 +152,69 @@ export function CheckerFrame({ host }: { host: HTMLElement; }) {
     );
 }
 
+// A blob of ink with fingers around (0,0), as an SVG path. The fingers' lengths come from a fixed list so a splat
+// never changes between renders; `turn` rotates the list so no two look the same.
+const FINGERS = [1, 1.55, 0.95, 1.2, 1.05, 1.8, 0.9, 1.3, 1, 1.65, 0.92, 1.15];
+function splatPath(r: number, turn: number) {
+    const n = FINGERS.length * 2;
+    const points = Array.from({ length: n }, (_, i) => {
+        const reach = i % 2 ? 0.7 : FINGERS[(i / 2 + turn) % FINGERS.length];
+        const a = i / n * Math.PI * 2;
+        return [Math.cos(a) * r * reach, Math.sin(a) * r * reach];
+    });
+    // each point only pulls the line towards itself, which keeps the tips round
+    const between = (i: number) => points[i].map((v, axis) => ((v + points[(i + 1) % n][axis]) / 2).toFixed(1)).join(" ");
+    const curves = points.map((p, i) => `Q ${p[0].toFixed(1)} ${p[1].toFixed(1)} ${between(i)}`);
+    return `M ${between(n - 1)} ${curves.join(" ")} Z`;
+}
+
+// where the splats of the entrance land (fractions of the card), their size, colour and delay
+const BURST = [
+    { x: 0.12, y: 0.1, r: 62, color: "#ff2d95", delay: 0, turn: 0 },
+    { x: 0.92, y: 0.3, r: 70, color: "#a8f20a", delay: 0.12, turn: 3 },
+    { x: 0.2, y: 0.62, r: 56, color: "#a8f20a", delay: 0.24, turn: 5 },
+    { x: 0.82, y: 0.82, r: 74, color: "#ff2d95", delay: 0.34, turn: 7 },
+    { x: 0.5, y: 0.4, r: 96, color: "#7a3cff", delay: 0.42, turn: 2 }
+];
+const DRIPS = [{ x: 9, h: 26, d: 0 }, { x: 17, h: 14, d: 1.1 }, { x: 71, h: 18, d: 0.5 }, { x: 80, h: 34, d: 1.7 }, { x: 90, h: 12, d: 0.9 }];
+
+// Ink: when the card opens, ink bursts over it and slides away; what stays is a pink-to-lime edge with a light
+// running round it, drips from the top and a splat in two corners.
+export function InkFrame({ host }: { host: HTMLElement; }) {
+    const size = useCardSize(host);
+    const w = size.w + 10, h = size.h + 10;
+    return (
+        <div className="o2-frame o2-frame-ink" aria-hidden="true" style={boxStyle(size.h)}>
+            <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+                <defs>
+                    <linearGradient id="o2-ink-gradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stopColor="#ff2d95" />
+                        <stop offset="0.5" stopColor="#7a3cff" />
+                        <stop offset="1" stopColor="#a8f20a" />
+                    </linearGradient>
+                </defs>
+                <rect x="2.5" y="2.5" width={w - 5} height={h - 5} rx="13" fill="none" stroke="url(#o2-ink-gradient)" strokeWidth="5" />
+                <rect className="o2-ink-run" x="2.5" y="2.5" width={w - 5} height={h - 5} rx="13" fill="none" stroke="#fff" strokeWidth="2" pathLength={1000} strokeDasharray="50 950" />
+                <path transform="translate(8 8)" d={splatPath(13, 4)} fill="#ff2d95" />
+                <path transform={`translate(${w - 8} ${h - 8})`} d={splatPath(15, 9)} fill="#a8f20a" />
+            </svg>
+            {DRIPS.map(drip => (
+                <span key={drip.x} className="o2-ink-drip" style={{ left: `${drip.x}%`, height: drip.h, animationDelay: `${drip.d}s`, background: drip.x < 50 ? "#ff2d95" : "#a8f20a" }} />
+            ))}
+            <div className="o2-ink-burst">
+                <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+                    {BURST.map(s => (
+                        <g key={s.turn} transform={`translate(${s.x * w} ${s.y * h})`}>
+                            <path className="o2-ink-splat" style={{ animationDelay: `${s.delay}s` }} d={splatPath(s.r, s.turn)} fill={s.color} />
+                        </g>
+                    ))}
+                </svg>
+            </div>
+            <span className="o2-ink-tag">RYDER</span>
+        </div>
+    );
+}
+
 // Frames are found on screen rather than through one component: Discord shows
 // a profile card in several places (the popout when you click someone, your own
 // account popout bottom-left, ...), and every one of them is a .user-profile-popout
@@ -201,7 +261,7 @@ function scan() {
     scanQueued = false;
     for (const [card, { root, holder }] of mounted) {
         // Discord re-renders a card now and then and drops the layer we added to it: draw it again
-        if (!card.isConnected || !holder.isConnected) { root.unmount(); holder.remove(); mounted.delete(card); }
+        if (!card.isConnected) { root.unmount(); holder.remove(); mounted.delete(card); } else if (!holder.isConnected) card.append(holder);
     }
     let waiting = false;
     for (const card of document.querySelectorAll<HTMLElement>(".user-profile-popout")) {
@@ -215,7 +275,9 @@ function scan() {
             continue;
         }
         const frame = frameFor(id);
-        if (!frame) continue;
+        // songs play on a card opened from someone's name, not on your own account popout (bottom-left)
+        const song = !card.closest("[class*='accountPopout']") && hasSong(id);
+        if (!frame && !song) continue;
         // the frame is laid out against the card; some cards (your own account
         // popout) aren't positioned, which would throw it off somewhere else
         if (getComputedStyle(card).position === "static") card.style.position = "relative";
@@ -225,8 +287,11 @@ function scan() {
         holder.style.cssText = "position:absolute !important;inset:0;z-index:5;pointer-events:none;";
         card.append(holder);
         const root = createRoot(holder);
-        const Frame = frame === "checker" ? CheckerFrame : frame === "chibi" ? ChibiFrame : frame === "smoke" ? SmokeFrame : TerminalFrame;
-        root.render(<Frame host={card} />);
+        const Frame = !frame ? null : frame === "checker" ? CheckerFrame : frame === "ink" ? InkFrame : frame === "chibi" ? ChibiFrame : frame === "smoke" ? SmokeFrame : TerminalFrame;
+        root.render(<>
+            {Frame && <Frame host={card} />}
+            {song && <SongTrigger user={{ id } as User} />}
+        </>);
         mounted.set(card, { root, holder });
     }
     if (waiting) setTimeout(queueScan, 250);
@@ -245,29 +310,12 @@ function queueScan() {
     requestAnimationFrame(scan);
 }
 
-function Extras(props: { user?: User; }) {
-    return <SongTrigger user={props.user} />;
-}
-
 export default definePlugin({
     name: "O2ProfilePopout",
     description: "o2cord's extras in the profile popout (profile songs, profile frames).",
     authors: [Devs.Ryder],
     required: true,
     hidden: true,
-
-    patches: [
-        {
-            // same spot as ShowConnections' row in the profile popout
-            find: '"UserProfilePopout");',
-            replacement: {
-                match: /userId:\i\.id,guild:\i\}\)(?=])/,
-                replace: "$&,$self.Extras(arguments[0])"
-            }
-        }
-    ],
-
-    Extras: ErrorBoundary.wrap(Extras, { noop: true }),
 
     start() {
         observer = new MutationObserver(queueScan);

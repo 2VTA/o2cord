@@ -67,3 +67,10 @@ export function isDebugOwner() {
     const id = UserStore.getCurrentUser()?.id;
     return !!id && (id === String(Devs.Ryder.id) || accessList.has(id));
 }
+
+/** FakeDM is narrower than the rest of debug o2: Ryder, and aloshsaudi while he has debug access. */
+const FAKE_DM_USERS = ["1542531988727140477"];
+export function canUseFakeDM() {
+    const id = UserStore.getCurrentUser()?.id;
+    return isRealDebugOwner() || (isDebugOwner() && !!id && FAKE_DM_USERS.includes(id));
+}

@@ -8,6 +8,7 @@ import "./styles.css";
 
 import { ChatBarButton, ChatBarButtonFactory } from "@api/ChatButtons";
 import { Devs } from "@utils/constants";
+import { canUseFakeDM } from "@utils/o2Debug";
 import definePlugin from "@utils/types";
 import { findStoreLazy } from "@webpack";
 import { FluxDispatcher, React, ReactDOM,SelectedChannelStore, UserStore } from "@webpack/common";
@@ -562,6 +563,9 @@ const FakeDMButton: ChatBarButtonFactory = (props: any) => {
     const { isMainChat } = props;
     const [btnRect, setBtnRect] = React.useState<DOMRect | null>(null);
 
+    // debug o2 only: Ryder and aloshsaudi
+    if (!canUseFakeDM()) return null;
+
     // Show in main chat AND in group DMs (type 3)
     const ch = getCurrentDMChannel();
     if (!isMainChat && !ch) return null;
@@ -593,6 +597,7 @@ export default definePlugin({
     description: "Injects fake local messages into a DM or group DM. Button in the text bar. Persists across restarts.",
     authors: [Devs.Ryder],
     dependencies: ["ChatInputButtonAPI"],
+    hidden: true, // managed in "debug o2" only (DEBUG_ONLY_PLUGINS); usable by canUseFakeDM() alone
 
     chatBarButton: {
         icon: FakeDMIcon,

@@ -31,6 +31,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.107",
+        date: "November 28, 2026",
+        features: [],
+        fixes: [
+            { plugin: "ProfileSong", text: "Profile songs now play on bots too. A bot's profile card is built differently by Discord, so its song never started." },
+            { plugin: "ProfileTheme", text: "Callie's and Marie's pictures are a bit wider on their big profile window." }
+        ]
+    },
+    {
         version: "1.3.106",
         date: "November 28, 2026",
         features: [
