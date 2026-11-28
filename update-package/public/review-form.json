@@ -3,6 +3,12 @@
     "text": "رأيك يهمنا.",
     "items": [
         {
+            "id": "ece8ef",
+            "type": "text",
+            "label": "ويندوز او لينكس؟",
+            "required": true
+        },
+        {
             "id": "usage1",
             "type": "stars",
             "label": "استخدامك لـ o2cord",
