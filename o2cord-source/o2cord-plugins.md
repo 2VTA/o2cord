@@ -27,6 +27,8 @@ The list lives in one place, `src/utils/o2PluginList.ts` - the Plugins tab and t
 | 19 | **O2WindowControls** | Your own images on the window buttons |
 | 20 | **PluginShare** | Send a plugin to friends: pick them in a Forward-style window, they get a card with its switch right in the message |
 | 21 | **Widget** | A cosmetic two-card widget on your profile settings |
+| 22 | **ServerLook** | The o2cord server gets its own look: a picture behind see-through menus |
+| 23 | **O2Review** | Rate o2cord: stars, comments and pictures, from Marie's message in the o2cord server |
 
 ## Themes
 

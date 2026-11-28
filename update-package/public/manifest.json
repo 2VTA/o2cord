@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.107",
-    "hash":  "public-20261128171633",
+    "version":  "1.3.108",
+    "hash":  "public-20261129010817",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.107: profile songs play on bots, wider bot profile pictures",
+    "message":  "o2cord server look and Rate o2cord",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",

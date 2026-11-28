@@ -57,8 +57,8 @@ const GROUPS: { title: string; names: string[]; }[] = [
     { title: "Your profile", names: ["ProfileTheme", "CustomProfile", "Nameplate", "ProfileImages", "ussro2Public", "ProfileSong", "Widget", "CustomTyping", "CallieRequests"] },
     { title: "Status and activity", names: ["O2Presence", "FakePlaying", "NitroServer"] },
     { title: "Voice and streaming", names: ["O2Voice", "AntiMoveDeco", "WhosWatching", "LimitlessScreenshare", "InstantScreenshare"] },
-    { title: "Look and feel", names: ["RetroTerminal", "VHS", "AppIcon", "O2WindowControls", "BannersEverywhere", "HideServers", "PartyMode"] },
-    { title: "Handy extras", names: ["FrequentQuickSwitcher", "ProfileSets", "O2WhatsNew"] }
+    { title: "Look and feel", names: ["RetroTerminal", "VHS", "AppIcon", "O2WindowControls", "BannersEverywhere", "HideServers", "PartyMode", "ServerLook"] },
+    { title: "Handy extras", names: ["FrequentQuickSwitcher", "ProfileSets", "O2WhatsNew", "O2Review"] }
 ];
 
 const THEMES: { id: ThemeChoice; title: string; sub: string; }[] = [

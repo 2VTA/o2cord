@@ -36,7 +36,9 @@ export const O2_PUBLIC_PLUGINS: O2PluginInfo[] = [
     { name: "AppIcon", summary: "Change the picture on Discord's window and taskbar button" },
     { name: "O2WindowControls", summary: "Your own images on the window buttons" },
     { name: "PluginShare", summary: "Send a plugin to friends: pick them in a Forward-style window, they get a card with its switch right in the message" },
-    { name: "Widget", summary: "A cosmetic two-card widget on your profile settings" }
+    { name: "Widget", summary: "A cosmetic two-card widget on your profile settings" },
+    { name: "ServerLook", summary: "The o2cord server gets its own look: a picture behind see-through menus" },
+    { name: "O2Review", summary: "Rate o2cord: stars, comments and pictures, from Marie's message in the o2cord server" }
 ];
 
 export const O2_PUBLIC_PLUGIN_NAMES = new Set(O2_PUBLIC_PLUGINS.map(p => p.name));

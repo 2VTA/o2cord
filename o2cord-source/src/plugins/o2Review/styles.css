@@ -1,0 +1,166 @@
+/* The review window, laid out like a Discord form: warning box, labelled fields, two wide buttons. No ":has" here. */
+.o2-review {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 16px;
+    color: var(--text-default, #dbdee1);
+}
+
+.o2-review-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--header-primary, var(--text-default, #f2f3f5));
+}
+
+.o2-review-title img {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+}
+
+.o2-review-warning {
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--text-feedback-warning, #f0b232);
+    background: color-mix(in srgb, var(--text-feedback-warning, #f0b232) 10%, transparent);
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.o2-review-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.o2-review-item > label {
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.o2-review-required {
+    color: var(--text-feedback-critical, #fa777c);
+}
+
+.o2-review textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 90px;
+    resize: vertical;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle, #3b3d44);
+    background: var(--input-background, rgba(0, 0, 0, 0.25));
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+}
+
+.o2-review textarea:focus {
+    outline: none;
+    border-color: var(--brand-500, #5865f2);
+}
+
+.o2-review-stars {
+    display: flex;
+    gap: 4px;
+}
+
+.o2-review-star {
+    padding: 2px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--text-muted, #80848e);
+    transition: transform 0.1s ease;
+}
+
+.o2-review-star:hover {
+    transform: scale(1.15);
+}
+
+.o2-review-star-on {
+    color: #f5c542;
+}
+
+.o2-review-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.o2-review-file {
+    position: relative;
+    width: 76px;
+    height: 76px;
+}
+
+.o2-review-file img,
+.o2-review-file video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.o2-review-file button {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font-size: 12px;
+}
+
+.o2-review-add {
+    width: 76px;
+    height: 76px;
+    border-radius: 8px;
+    border: 1px dashed var(--text-muted, #80848e);
+    background: none;
+    color: inherit;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.o2-review-hint {
+    font-size: 13px;
+    color: var(--text-muted, #949ba4);
+}
+
+.o2-review-error {
+    color: var(--text-feedback-critical, #fa777c);
+    font-size: 14px;
+}
+
+.o2-review-done,
+.o2-review-gate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 24px 8px;
+    text-align: center;
+    font-size: 16px;
+    white-space: pre-line;
+}
+
+.o2-review-footer {
+    display: flex;
+    gap: 8px;
+}
+
+.o2-review-footer > button {
+    flex: 1;
+}

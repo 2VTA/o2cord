@@ -31,6 +31,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.108",
+        date: "November 29, 2026",
+        features: [
+            { plugin: "ServerLook", title: "The o2cord server has its own look", text: "A starry picture behind see-through menus while the o2cord server is open, with its own look for the channel and member lists. You can turn it off in Plugins (ServerLook)." },
+            { plugin: "O2Review", title: "Rate o2cord", text: "Tell us what you think: the button under Marie's message in #rev, in the o2cord server, opens a short form with stars, comments, and pictures or videos." }
+        ],
+        fixes: []
+    },
+    {
         version: "1.3.107",
         date: "November 28, 2026",
         features: [],

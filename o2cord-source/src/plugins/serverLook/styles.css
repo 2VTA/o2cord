@@ -1,0 +1,522 @@
+/* ServerLook: a picture behind Discord and see-through menus, only while html[data-o2sl] (the chosen server is open). */
+
+.o2sl-scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: #05060f center / cover no-repeat;
+}
+
+/* ---- the menus: drop Discord's own colours and let the scene through with the look's tint */
+html[data-o2sl] [class*="sidebarList"],
+html[data-o2sl] [class*="chat_"],
+html[data-o2sl] [class*="membersWrap"],
+html[data-o2sl] [class*="panels_"],
+html[data-o2sl] section[class*="title_"] {
+    background: var(--o2sl-tint) !important;
+}
+
+/* inside the chat the tint is already there: no second coat */
+html[data-o2sl] [class*="chatContent"],
+html[data-o2sl] [class*="members_"],
+html[data-o2sl] [class*="sidebar_"],
+html[data-o2sl] [class*="page_"],
+html[data-o2sl] [class*="container_"][class*="themed"]:not(section) {
+    background: transparent !important;
+}
+
+html[data-o2sl] [class*="channelTextArea"] [class*="scrollableContainer"] {
+    background: var(--o2sl-tint) !important;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 45%, transparent) !important;
+}
+
+html[data-o2sl] [class*="selected_"] [class*="link_"],
+html[data-o2sl] [class*="modeSelected"] [class*="link_"] {
+    background: color-mix(in srgb, var(--o2sl-accent) 26%, transparent) !important;
+}
+
+html[data-o2sl] section[class*="title_"] {
+    border-bottom: 1px solid color-mix(in srgb, var(--o2sl-accent) 35%, transparent) !important;
+}
+
+/* ---- the picker */
+.o2sl-picker {
+    position: fixed;
+    right: 20px;
+    bottom: 96px;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    direction: rtl;
+}
+
+.o2sl-picker button {
+    font: inherit;
+    color: #fff;
+    cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 55%, transparent);
+    background: rgba(10, 10, 22, 0.86);
+}
+
+.o2sl-picker > button {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 20px;
+}
+
+.o2sl-list {
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.o2sl-picker.o2sl-open .o2sl-list { display: flex; max-height: 70vh; overflow-y: auto; }
+
+.o2sl-list button {
+    padding: 7px 14px;
+    border-radius: 8px;
+    text-align: right;
+    min-width: 180px;
+}
+
+.o2sl-list button.o2sl-current { background: color-mix(in srgb, var(--o2sl-accent) 45%, #0a0a16); }
+
+/* ---- the lists get their own look: glass cards instead of Discord's rows */
+
+/* Discord paints these solid on top of the tint: let the picture through */
+html[data-o2sl] [class*="sidebarList"] nav,
+html[data-o2sl] [class*="sidebarList"] [class*="scroller_"],
+html[data-o2sl] [class*="membersWrap"] aside,
+html[data-o2sl] [class*="membersWrap"] [class*="container_"],
+html[data-o2sl] [class*="membersWrap"] [class*="members_"] {
+    background: transparent !important;
+}
+
+/* server name */
+html[data-o2sl] [class*="sidebarList"] header {
+    margin: 6px 8px 0;
+    border-radius: 14px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--o2sl-accent) 38%, transparent), rgba(255, 255, 255, 0.05)) !important;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 45%, transparent);
+}
+
+html[data-o2sl] [class*="sidebarList"] header h2 {
+    letter-spacing: 1px;
+    text-shadow: 0 0 12px var(--o2sl-accent);
+}
+
+/* channels: floating pills (heights stay Discord's own, its list is measured in advance) */
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"] {
+    border-radius: 999px !important;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 24%, transparent);
+    background: rgba(255, 255, 255, 0.07) !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"]:hover {
+    transform: translateX(5px);
+    background: color-mix(in srgb, var(--o2sl-accent) 28%, transparent) !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--o2sl-accent) 55%, transparent);
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="modeSelected"] [class*="link_"],
+html[data-o2sl] [class*="sidebarList"] [class*="selected"] [class*="link_"] {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--o2sl-accent) 72%, transparent), color-mix(in srgb, var(--o2sl-accent) 16%, transparent)) !important;
+    border-color: var(--o2sl-accent);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--o2sl-accent) 60%, transparent);
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"] [class*="icon_"] {
+    color: var(--o2sl-accent) !important;
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--o2sl-accent) 80%, transparent));
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"] [class*="name_"] {
+    color: #fff !important;
+}
+
+/* categories: coloured title with a fading line */
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="mainContent"] h3 {
+    color: var(--o2sl-accent) !important;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="mainContent"]::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    margin-inline-start: 8px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--o2sl-accent) 70%, transparent), transparent);
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="sectionDivider"] {
+    background: color-mix(in srgb, var(--o2sl-accent) 45%, transparent) !important;
+}
+
+/* members: rounded glass cards that step forward */
+html[data-o2sl] [class*="membersWrap"] [class*="member_"] {
+    margin-inline: 8px !important;
+    border-radius: 999px !important;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 26%, transparent);
+    background: rgba(255, 255, 255, 0.07) !important;
+    box-sizing: border-box;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+html[data-o2sl] [class*="membersWrap"] [class*="member_"]:hover,
+html[data-o2sl] [class*="membersWrap"] [class*="member_"][class*="selected"] {
+    transform: translateX(-5px);
+    border-color: var(--o2sl-accent);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--o2sl-accent) 60%, transparent);
+}
+
+html[data-o2sl] [class*="membersWrap"] [class*="memberInner"] {
+    background: transparent !important;
+}
+
+/* role titles above the members */
+html[data-o2sl] [class*="membersWrap"] h3 > span:first-of-type {
+    display: inline-block;
+    padding: 1px 12px;
+    border-radius: 999px;
+    color: #fff;
+    background: color-mix(in srgb, var(--o2sl-accent) 38%, transparent);
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 55%, transparent);
+}
+
+/* the activity cards at the top of the members, and your own panel at the bottom */
+html[data-o2sl] [class*="membersWrap"] [class*="card_"],
+html[data-o2sl] [class*="membersWrap"] [class*="card__"] {
+    border-radius: 16px !important;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 30%, transparent) !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+
+html[data-o2sl] [class*="panels_"] {
+    border-radius: 18px !important;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 40%, transparent);
+    overflow: hidden;
+}
+
+/* ---- liquid glass, dimmed: floating slabs with a bright rim and a sheen, over a darkened picture. Last, so it wins. */
+
+.o2sl-scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.52));
+}
+
+/* the big areas are see-through themselves; the glass is a slab drawn behind their contents (no layout changes) */
+html[data-o2sl] [class*="sidebarList"],
+html[data-o2sl] [class*="chat_"],
+html[data-o2sl] [class*="membersWrap"] {
+    position: relative;
+    isolation: isolate;
+    background: transparent !important;
+}
+
+html[data-o2sl] [class*="sidebarList"]::before,
+html[data-o2sl] [class*="chat_"]::before,
+html[data-o2sl] [class*="membersWrap"]::before {
+    content: "";
+    position: absolute;
+    inset: 5px 4px;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.025) 32%, rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.07)),
+        var(--o2sl-tint);
+    backdrop-filter: blur(26px) saturate(170%) brightness(0.82);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+        inset 1px 0 0 rgba(255, 255, 255, 0.08),
+        inset 0 0 34px rgba(255, 255, 255, 0.045),
+        0 12px 34px rgba(0, 0, 0, 0.4);
+}
+
+/* the middle keeps more of the picture: lighter blur */
+html[data-o2sl] [class*="chat_"]::before {
+    backdrop-filter: blur(2px) saturate(140%) brightness(0.9);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0) 74%, rgba(255, 255, 255, 0.05)), rgba(6, 6, 14, 0.24);
+}
+
+html[data-o2sl] section[class*="title_"] {
+    background: transparent !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+/* small pieces: drops of glass */
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"],
+html[data-o2sl] [class*="membersWrap"] [class*="member_"],
+html[data-o2sl] [class*="sidebarList"] header,
+html[data-o2sl] [class*="membersWrap"] h3 > span:first-of-type {
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.025) 52%, rgba(255, 255, 255, 0.065)) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+        inset 0 -8px 14px rgba(255, 255, 255, 0.03),
+        0 3px 10px rgba(0, 0, 0, 0.3);
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"]:hover,
+html[data-o2sl] [class*="membersWrap"] [class*="member_"]:hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), color-mix(in srgb, var(--o2sl-accent) 18%, transparent) 55%, rgba(255, 255, 255, 0.12)) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 18px rgba(0, 0, 0, 0.38), 0 0 16px color-mix(in srgb, var(--o2sl-accent) 38%, transparent);
+}
+
+html[data-o2sl] [class*="sidebarList"] [class*="modeSelected"] [class*="link_"],
+html[data-o2sl] [class*="sidebarList"] [class*="selected"] [class*="link_"],
+html[data-o2sl] [class*="membersWrap"] [class*="member_"][class*="selected"] {
+    border-color: color-mix(in srgb, var(--o2sl-accent) 70%, #fff) !important;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--o2sl-accent) 55%, rgba(255, 255, 255, 0.3)), color-mix(in srgb, var(--o2sl-accent) 24%, transparent) 52%, color-mix(in srgb, var(--o2sl-accent) 40%, transparent)) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -8px 14px rgba(255, 255, 255, 0.08), 0 0 18px color-mix(in srgb, var(--o2sl-accent) 45%, transparent);
+}
+
+html[data-o2sl] [class*="panels_"],
+html[data-o2sl] [class*="channelTextArea"] [class*="scrollableContainer"] {
+    border-radius: 22px !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.06)), var(--o2sl-tint) !important;
+    backdrop-filter: blur(24px) saturate(170%) brightness(0.8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+/* ---- depth: the picture leans away from the mouse */
+.o2sl-scene {
+    translate: var(--o2sl-px, 0) var(--o2sl-py, 0);
+    scale: 1.035;
+    transition: translate 0.25s ease-out;
+}
+
+/* ---- هادي: no cards, quiet rows */
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"]::before,
+html[data-o2sl][data-o2sl-style="calm"] [class*="chat_"]::before,
+html[data-o2sl][data-o2sl-style="calm"] [class*="membersWrap"]::before {
+    inset: 0 !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: rgba(8, 8, 14, 0.55) !important;
+    backdrop-filter: blur(14px) !important;
+}
+
+html[data-o2sl][data-o2sl-style="calm"] [class*="chat_"]::before {
+    background: rgba(8, 8, 14, 0.4) !important;
+    backdrop-filter: blur(2px) !important;
+}
+
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"],
+html[data-o2sl][data-o2sl-style="calm"] [class*="membersWrap"] [class*="member_"],
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] header,
+html[data-o2sl][data-o2sl-style="calm"] [class*="membersWrap"] h3 > span:first-of-type {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+    transform: none !important;
+}
+
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"]:hover,
+html[data-o2sl][data-o2sl-style="calm"] [class*="membersWrap"] [class*="member_"]:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] [class*="modeSelected"] [class*="link_"],
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] [class*="selected"] [class*="link_"] {
+    background: rgba(255, 255, 255, 0.11) !important;
+    box-shadow: inset -3px 0 0 var(--o2sl-accent) !important;
+}
+
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"] [class*="icon_"] {
+    color: rgba(255, 255, 255, 0.55) !important;
+    filter: none !important;
+}
+
+html[data-o2sl][data-o2sl-style="calm"] [class*="sidebarList"] [class*="containerDefault"] [class*="mainContent"] h3 {
+    color: rgba(255, 255, 255, 0.6) !important;
+}
+
+/* ---- نيون: dark slabs, cut corners, glowing edges */
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"]::before,
+html[data-o2sl][data-o2sl-style="neon"] [class*="chat_"]::before,
+html[data-o2sl][data-o2sl-style="neon"] [class*="membersWrap"]::before {
+    inset: 4px !important;
+    border-radius: 0 !important;
+    border: 1px solid var(--o2sl-accent) !important;
+    background: rgba(3, 3, 8, 0.82) !important;
+    backdrop-filter: none !important;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--o2sl-accent) 55%, transparent), inset 0 0 22px color-mix(in srgb, var(--o2sl-accent) 18%, transparent) !important;
+}
+
+html[data-o2sl][data-o2sl-style="neon"] [class*="chat_"]::before {
+    background: rgba(3, 3, 8, 0.55) !important;
+}
+
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"],
+html[data-o2sl][data-o2sl-style="neon"] [class*="membersWrap"] [class*="member_"],
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] header,
+html[data-o2sl][data-o2sl-style="neon"] [class*="membersWrap"] h3 > span:first-of-type {
+    border-radius: 0 !important;
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 55%, transparent) !important;
+    background: rgba(0, 0, 0, 0.55) !important;
+    box-shadow: none !important;
+}
+
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="containerDefault"] [class*="link_"]:hover,
+html[data-o2sl][data-o2sl-style="neon"] [class*="membersWrap"] [class*="member_"]:hover {
+    background: color-mix(in srgb, var(--o2sl-accent) 26%, #000) !important;
+    box-shadow: inset 0 0 12px var(--o2sl-accent) !important;
+}
+
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="modeSelected"] [class*="link_"],
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="selected"] [class*="link_"] {
+    background: var(--o2sl-accent) !important;
+}
+
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="modeSelected"] [class*="link_"] [class*="name_"],
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="selected"] [class*="link_"] [class*="name_"],
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="modeSelected"] [class*="link_"] [class*="icon_"],
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="selected"] [class*="link_"] [class*="icon_"] {
+    color: #05050a !important;
+    filter: none !important;
+    font-weight: 800;
+}
+
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] header h2,
+html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="containerDefault"] [class*="mainContent"] h3 {
+    font-family: Consolas, "Courier New", monospace;
+    text-shadow: 0 0 10px var(--o2sl-accent);
+    text-transform: uppercase;
+}
+
+.o2sl-line {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+/* NEVER use ":has" in this file: in Discord it can make every small change on screen re-check the whole window, and it
+   stays that way until a restart. index.ts marks the elements with data-o2sl-* attributes instead. */
+
+/* ---- a quiet channel (its beginning on screen, five messages at most): the welcome goes up, the messages sit in the middle */
+html[data-o2sl] [data-o2sl-solo] {
+    min-height: 100%;
+    justify-content: flex-start !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > div[class*="container_"] {
+    margin-top: 28px;
+}
+
+/* no date line there */
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > div[class*="divider"] {
+    display: none !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li:first-of-type {
+    margin-top: auto !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li {
+    align-self: center;
+    width: max-content;
+    min-width: min(340px, 90%);
+    max-width: min(720px, 90%);
+    margin-block: 4px;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li > div {
+    padding-block: 10px !important;
+    padding-inline-end: 24px !important;
+    border-radius: 18px;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 45%, transparent);
+    background: rgba(8, 8, 16, 0.55);
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > [class*="scrollerSpacer"] {
+    margin-top: auto;
+}
+
+/* the round button stays out of settings screens (index.ts sets "hidden") */
+.o2sl-picker[hidden] {
+    display: none !important;
+}
+
+/* a channel you cannot write in shows no "you do not have permission" box at all */
+html[data-o2sl] form[data-o2sl-locked] {
+    display: none !important;
+}
+
+/* the message in the middle: bigger card, bigger writing */
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li {
+    min-width: min(480px, 90%);
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li > div {
+    padding-block: 18px !important;
+    padding-inline-start: 96px !important;
+    min-height: 92px;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li [class*="avatar_"] {
+    width: 58px !important;
+    height: 58px !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li h3 [class*="username"] {
+    font-size: 21px !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li [class*="messageContent"] {
+    font-size: 24px !important;
+    line-height: 1.45 !important;
+}
+
+/* no hover bar and no "add reaction" on the centred message: the Callie button below it is the way to react */
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] [class*="buttonContainer"],
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] [class*="reactionBtn"] {
+    display: none !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li [data-o2sl-thanks] {
+    margin-top: 10px;
+    border-radius: 999px !important;
+    border: 1px solid color-mix(in srgb, var(--o2sl-accent) 60%, transparent) !important;
+    background: rgba(10, 10, 20, 0.7) !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li [data-o2sl-thanks] [class*="reactionInner"] {
+    padding: 6px 14px !important;
+    gap: 4px;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li [data-o2sl-thanks] img {
+    width: 30px !important;
+    height: 30px !important;
+}
+
+html[data-o2sl] [data-o2sl-solo] > [data-list-id="chat-messages"] > li [data-o2sl-thanks] [class*="reactionInner"]::after {
+    content: "Thanks Callie 🧡";
+    margin-inline-start: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+}
