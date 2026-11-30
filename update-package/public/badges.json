@@ -191,6 +191,15 @@
             "size": 23,
             "enabled": true,
             "rarity": "friend"
+        },
+        {
+            "id": "badge-mx3kn3nlb34v",
+            "userId": "933069627234344980",
+            "name": "شيوعية نجران",
+            "image": "https://raw.githubusercontent.com/2VTA/o2cord/main/update-package/public/assets/badges/badge-mx3kn3nlb34v.png",
+            "size": 23,
+            "enabled": true,
+            "rarity": "mythic"
         }
     ]
 }
