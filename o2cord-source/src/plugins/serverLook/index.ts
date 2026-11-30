@@ -164,8 +164,22 @@ function buildPicker() {
 
 let frame = 0;
 
+// everyone sees only the chat there; the owner of the server keeps his channel list
+const chatOnly = () => notOwner();
+
+// The folded channel list opens when the mouse reaches the strip, and stays while the mouse is over it.
+function fold(x: number) {
+    const side = document.querySelector("[data-o2sl-side]");
+    if (!side) return;
+    const rail = side.querySelector("[class*='guilds_']")?.getBoundingClientRect().right ?? 72;
+    const open = x >= rail && x <= (side.hasAttribute("data-o2sl-open") ? rail + 270 : rail + 14);
+    flag(side, "data-o2sl-open", open);
+}
+
 function onMouse(event: MouseEvent) {
-    if (!inside || frame) return;
+    if (!inside) return;
+    fold(event.clientX);
+    if (frame) return;
     frame = requestAnimationFrame(() => {
         frame = 0;
         if (!scene) return;
@@ -189,7 +203,7 @@ function onRedraw() {
 }
 
 // Which elements get the special shapes. Decided here, never with CSS ":has" (see styles.css).
-const MARKS = ["data-o2sl-solo", "data-o2sl-thanks", "data-o2sl-locked"];
+const MARKS = ["data-o2sl-solo", "data-o2sl-thanks", "data-o2sl-locked", "data-o2sl-side", "data-o2sl-open"];
 
 function flag(element: Element, name: string, on: boolean) {
     if (element.hasAttribute(name) !== on) element.toggleAttribute(name, on);
@@ -223,6 +237,9 @@ function mark() {
     }
     for (const form of document.querySelectorAll("[class*='chatContent'] form"))
         flag(form, "data-o2sl-locked", !!form.querySelector("[class*='channelTextAreaDisabled'], [class*='textAreaDisabled']"));
+    // only the chat: the channel list folds away to a strip beside the servers (see onMouse)
+    const side = document.querySelector("[class*='sidebarList']")?.parentElement;
+    if (side) flag(side, "data-o2sl-side", chatOnly());
     // the round button stays out of settings screens
     if (picker?.isConnected) flag(picker, "hidden", !!document.querySelector("[class*='layers_'] > [class*='layer_'] ~ [class*='layer_']"));
 }

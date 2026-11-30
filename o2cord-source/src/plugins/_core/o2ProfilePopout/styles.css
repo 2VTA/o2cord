@@ -304,3 +304,23 @@
     .o2-ink-burst { display: none; }
     .o2-ink-drip, .o2-ink-run, .o2-ink-tag { animation: none; }
 }
+
+/* ALU's switch between their two frames (only on their own card) */
+.o2-frame-switch {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 8;
+    pointer-events: auto;
+    cursor: pointer;
+    font: 600 12px var(--font-primary, sans-serif);
+    color: #fff;
+    background: rgba(10, 6, 22, 0.82);
+    border: 1px solid #7a3cff;
+    border-radius: 999px;
+    padding: 4px 11px;
+}
+
+.o2-frame-switch:hover {
+    background: #7a3cff;
+}

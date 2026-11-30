@@ -407,6 +407,57 @@ html[data-o2sl][data-o2sl-style="neon"] [class*="sidebarList"] [class*="containe
     border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 
+/* ---- only the chat: the channel list (and your panel) fold to a strip beside the servers; index.ts opens it */
+/* Discord's sidebar is a grid: taken out of it, the list's column shrinks away and the list floats over the chat. Its
+   left edge stays where the column began (just after the servers). */
+html[data-o2sl] [data-o2sl-side] {
+    overflow: visible !important;
+    z-index: 101;
+}
+
+html[data-o2sl] [data-o2sl-side] > [class*="sidebarList"] {
+    position: absolute !important;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 261px !important;
+    z-index: 2;
+    clip-path: inset(0 247px 0 0);
+    transition: clip-path 0.18s ease;
+}
+
+html[data-o2sl] [data-o2sl-side] > [class*="sidebarList"] > * {
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+html[data-o2sl] [data-o2sl-side] > [class*="sidebarResizeHandle"] {
+    display: none !important;
+}
+
+html[data-o2sl] [data-o2sl-side] > [class*="panels_"] {
+    opacity: 0;
+    pointer-events: none;
+    z-index: 3;
+    transition: opacity 0.18s ease;
+}
+
+html[data-o2sl] [data-o2sl-side][data-o2sl-open] > [class*="sidebarList"] {
+    clip-path: inset(0 0 0 0);
+    background: rgba(10, 10, 22, 0.94) !important;
+}
+
+html[data-o2sl] [data-o2sl-side][data-o2sl-open] > [class*="sidebarList"] > *,
+html[data-o2sl] [data-o2sl-side][data-o2sl-open] > [class*="panels_"] {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Discord squeezes your panel into the narrow sidebar: its full width again while open */
+html[data-o2sl] [data-o2sl-side][data-o2sl-open] > [class*="panels_"] {
+    width: 317px !important;
+}
+
 /* NEVER use ":has" in this file: in Discord it can make every small change on screen re-check the whole window, and it
    stays that way until a restart. index.ts marks the elements with data-o2sl-* attributes instead. */
 

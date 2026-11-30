@@ -31,6 +31,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.109",
+        date: "November 30, 2026",
+        features: [
+            { plugin: "ServerLook", title: "Just the chat in the o2cord server", text: "The channel list now folds away in the o2cord server. Move your mouse to the left edge, right beside the server list, to open it (your mic and settings panel comes with it)." },
+            { plugin: "Profile Frames", title: "A Splatoon frame for ALU", text: "ALU has a new Splatoon profile frame, with a button on their own card to switch between it and their checker frame." }
+        ],
+        fixes: [
+            { plugin: "FakeNitro", text: "Stickers from other servers are sent as a picture link again, instead of failing with \"Your message could not be delivered\"." }
+        ]
+    },
+    {
         version: "1.3.108",
         date: "November 29, 2026",
         features: [

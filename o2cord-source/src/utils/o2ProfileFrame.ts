@@ -37,6 +37,37 @@ let remote: Record<string, ProfileFrameId> = {};
 const REMOTE_REFRESH_MS = 60_000;
 let remoteTimer: ReturnType<typeof setInterval> | undefined;
 
+// aloshsaudi (ALU) has a frame of their own and can switch between it and the Splatoon one. The choice is published in
+// profile-frames.json too (Callie takes it from that account only); until then they wear their own.
+export const SWITCHABLE_FRAME_ID = "1542531988727140477";
+export type PersonalFrame = "checker" | "ink";
+const PERSONAL_KEY = "o2cord-personal-frame";
+let personalOwn: PersonalFrame | undefined; // picked on this device
+let personalPublished: PersonalFrame | undefined;
+
+const isPersonalFrame = (value: unknown): value is PersonalFrame => value === "checker" || value === "ink";
+
+/** the frame on that card: on their own client what they just picked, for everyone else what is published */
+export function getPersonalFrame(own: boolean): PersonalFrame {
+    return (own ? personalOwn : undefined) ?? personalPublished ?? "checker";
+}
+
+export async function loadPersonalFrame() {
+    try {
+        const saved = await DataStore.get(PERSONAL_KEY);
+        if (isPersonalFrame(saved) && saved !== personalOwn) {
+            personalOwn = saved;
+            window.dispatchEvent(new CustomEvent(PROFILE_FRAME_CHANGED_EVENT, { detail: saved }));
+        }
+    } catch { /* nothing saved: the published one */ }
+}
+
+export function setPersonalFrame(id: PersonalFrame) {
+    personalOwn = id;
+    DataStore.set(PERSONAL_KEY, id).catch(() => { /* still applies for this session */ });
+    window.dispatchEvent(new CustomEvent(PROFILE_FRAME_CHANGED_EVENT, { detail: id }));
+}
+
 export function isProfileFrameId(value: unknown): value is ProfileFrameId {
     return PROFILE_FRAMES.some(f => f.id === value);
 }
@@ -88,8 +119,10 @@ async function refreshPublishedFrames() {
             }
         }
 
-        if (JSON.stringify(next) !== JSON.stringify(remote)) {
+        const theirs = isPersonalFrame(raw?.[SWITCHABLE_FRAME_ID]) ? raw[SWITCHABLE_FRAME_ID] as PersonalFrame : undefined;
+        if (JSON.stringify(next) !== JSON.stringify(remote) || theirs !== personalPublished) {
             remote = next;
+            personalPublished = theirs;
             window.dispatchEvent(new CustomEvent(PROFILE_FRAME_CHANGED_EVENT, { detail: "remote" }));
         }
         await followPublished(next[PROFILE_FRAME_OWNER_ID]);

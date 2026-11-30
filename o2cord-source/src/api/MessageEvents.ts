@@ -56,6 +56,9 @@ const editListeners = new Set<MessageEditListener>();
 
 export async function _handlePreSend(channelId: string, messageObj: MessageObject, options: MessageOptions, replyOptions: MessageReplyOptions) {
     options.replyOptions = replyOptions;
+    // Discord only says "hasStickers" here now; the ids are in the send options. It is the SAME array that gets sent, so
+    // a listener that empties it (FakeNitro, after turning the sticker into a link) takes the sticker out of the message.
+    options.stickers ??= (replyOptions as { stickerIds?: string[]; } | undefined)?.stickerIds;
     for (const listener of sendListeners) {
         try {
             const result = await listener(channelId, messageObj, options);

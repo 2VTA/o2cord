@@ -11,24 +11,21 @@ import "./styles.css";
 
 import { hasSong, SongTrigger } from "@plugins/profileSong";
 import { Devs } from "@utils/constants";
-import { getOwnProfileFrame, getPublishedProfileFrame, loadOwnProfileFrame, PROFILE_FRAME_CHANGED_EVENT, PROFILE_FRAME_OWNER_ID, type ProfileFrameId, startPublishedFrames, stopPublishedFrames } from "@utils/o2ProfileFrame";
+import { getOwnProfileFrame, getPersonalFrame, getPublishedProfileFrame, loadOwnProfileFrame, loadPersonalFrame, type PersonalFrame, PROFILE_FRAME_CHANGED_EVENT, PROFILE_FRAME_OWNER_ID, type ProfileFrameId, setPersonalFrame, startPublishedFrames, stopPublishedFrames, SWITCHABLE_FRAME_ID } from "@utils/o2ProfileFrame";
 import definePlugin from "@utils/types";
 import { User } from "@vencord/discord-types";
-import { createRoot, useEffect, UserStore, useState } from "@webpack/common";
+import { createRoot, RestAPI, showToast, Toasts, useEffect, UserStore, useState } from "@webpack/common";
 
 import { ALOSH_PEEK, CHIBI_ART } from "./art";
 
 // who wears which frame (only Ryder for now): on his own client it is what he just picked in the
 // debug o2 tab, everywhere else what Callie published for him (the default until then)
-// Frames drawn for one person only - they never show in the debug o2 tab's list.
-// "checker": the purple checkered edge with her character on top, made for aloshsaudi.
-const PERSONAL_FRAMES: Record<string, "checker"> = {
-    "1542531988727140477": "checker"
-};
+// "checker": the purple checkered edge with their character on top, made for aloshsaudi (it never shows in the debug
+// o2 tab's list). They can switch it with the Splatoon one (see FrameSwitch).
+const CALLIE_CHANNEL_ID = "1538034368751083550"; // #callie
 
 export function frameFor(userId: string): Exclude<ProfileFrameId, "none"> | "checker" | undefined {
-    const personal = PERSONAL_FRAMES[userId];
-    if (personal) return personal;
+    if (userId === SWITCHABLE_FRAME_ID) return getPersonalFrame(UserStore.getCurrentUser()?.id === userId);
     if (userId !== PROFILE_FRAME_OWNER_ID) return undefined;
     const choice = UserStore.getCurrentUser()?.id === userId ? getOwnProfileFrame() : getPublishedProfileFrame(userId) ?? "terminal";
     return choice === "none" ? undefined : choice;
@@ -180,7 +177,7 @@ const DRIPS = [{ x: 9, h: 26, d: 0 }, { x: 17, h: 14, d: 1.1 }, { x: 71, h: 18, 
 
 // Ink: when the card opens, ink bursts over it and slides away; what stays is a pink-to-lime edge with a light
 // running round it, drips from the top and a splat in two corners.
-export function InkFrame({ host }: { host: HTMLElement; }) {
+export function InkFrame({ host, tag = "RYDER" }: { host: HTMLElement; tag?: string; }) {
     const size = useCardSize(host);
     const w = size.w + 10, h = size.h + 10;
     return (
@@ -210,8 +207,29 @@ export function InkFrame({ host }: { host: HTMLElement; }) {
                     ))}
                 </svg>
             </div>
-            <span className="o2-ink-tag">RYDER</span>
+            <span className="o2-ink-tag">{tag}</span>
         </div>
+    );
+}
+
+// Only on ALU's own card, on their own client: one button between their frame and the Splatoon one. It changes here at
+// once, and Callie publishes it so everyone else sees the same.
+function FrameSwitch({ current }: { current: PersonalFrame; }) {
+    const next: PersonalFrame = current === "ink" ? "checker" : "ink";
+    async function change(e: React.MouseEvent) {
+        e.stopPropagation();
+        setPersonalFrame(next);
+        try {
+            await RestAPI.post({ url: `/channels/${CALLIE_CHANNEL_ID}/messages`, body: { content: `-profile-frame ${next}` } });
+            showToast("Frame changed. Everyone else sees it within a few minutes.", Toasts.Type.SUCCESS);
+        } catch {
+            showToast("Changed for you only: couldn't reach #callie.", Toasts.Type.FAILURE);
+        }
+    }
+    return (
+        <button type="button" className="o2-frame-switch" onClick={change}>
+            {next === "ink" ? "🦑 Splatoon frame" : "▦ Checker frame"}
+        </button>
     );
 }
 
@@ -288,8 +306,10 @@ function scan() {
         card.append(holder);
         const root = createRoot(holder);
         const Frame = !frame ? null : frame === "checker" ? CheckerFrame : frame === "ink" ? InkFrame : frame === "chibi" ? ChibiFrame : frame === "smoke" ? SmokeFrame : TerminalFrame;
+        const theirs = id === SWITCHABLE_FRAME_ID;
         root.render(<>
-            {Frame && <Frame host={card} />}
+            {theirs && frame === "ink" ? <InkFrame host={card} tag="ALU" /> : Frame && <Frame host={card} />}
+            {theirs && UserStore.getCurrentUser()?.id === id && <FrameSwitch current={frame as PersonalFrame} />}
             {song && <SongTrigger user={{ id } as User} />}
         </>);
         mounted.set(card, { root, holder });
@@ -322,6 +342,7 @@ export default definePlugin({
         observer.observe(document.body, { childList: true, subtree: true });
         window.addEventListener(PROFILE_FRAME_CHANGED_EVENT, redraw);
         void loadOwnProfileFrame();
+        void loadPersonalFrame();
         startPublishedFrames();
         queueScan();
     },

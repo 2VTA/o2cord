@@ -202,43 +202,46 @@ export default definePlugin({
     settings,
 
     patches: [
+        // The "can this person use X" checks live in the product catalog module, as small functions
+        // (function B(e){return f(r.bb.STICKERS_EVERYWHERE,e)}). Make them answer yes. (Soundboard ones are further down.)
         {
-            find: "canUseCustomStickersEverywhere:",
-            replacement: [
-                {
-                    match: /(?<=canUseCustomStickersEverywhere:function\(\i\)\{)/,
-                    replace: "return true;",
-                    predicate: () => settings.store.enableStickerBypass
-                },
-                {
-                    match: /(?<=canUseHighVideoUploadQuality:function\(\i\)\{)/,
-                    replace: "return true;",
-                    predicate: () => settings.store.enableStreamQualityBypass
-                },
-                {
-                    match: /(?<=canStreamQuality:function\(\i,\i\)\{)/,
-                    replace: "return true;",
-                    predicate: () => settings.store.enableStreamQualityBypass
-                },
-                {
-                    match: /(?<=canUseSoundboardEverywhere:function\(\i\)\{)/,
-                    replace: "return true;",
-                    predicate: () => settings.store.enableSoundboardBypass
-                },
-                {
-                    match: /(?<=canUseCustomCallSounds:function\(\i\)\{)/,
-                    replace: "return true;",
-                    predicate: () => settings.store.enableSoundboardBypass
-                },
-                {
-                    match: /(?<=canUseClientThemes:function\(\i\)\{)/,
-                    replace: "return true;"
-                },
-                {
-                    match: /(?<=canUsePremiumAppIcons:function\(\i\)\{)/,
-                    replace: "return true;"
-                }
-            ],
+            find: "ProductCatalog.tsx",
+            replacement: {
+                match: /(?<=function \i\(\i\)\{)(?=return \i\(\i\.\i\.STICKERS_EVERYWHERE,\i\))/,
+                replace: "return true;",
+            },
+            predicate: () => settings.store.enableStickerBypass
+        },
+        {
+            find: "ProductCatalog.tsx",
+            replacement: {
+                match: /(?<=function \i\(\i\)\{)(?=return \i\(\i\.\i\.INCREASED_VIDEO_UPLOAD_QUALITY,\i\))/,
+                replace: "return true;",
+            },
+            predicate: () => settings.store.enableStreamQualityBypass
+        },
+        {
+            find: "ProductCatalog.tsx",
+            replacement: {
+                // canStreamQuality(quality, user): function x(e,t){return"high"===e?...
+                match: /(?<=function \i\(\i,\i\)\{)(?=return"high"===\i\?)/,
+                replace: "return true;",
+            },
+            predicate: () => settings.store.enableStreamQualityBypass
+        },
+        {
+            find: "ProductCatalog.tsx",
+            replacement: {
+                match: /(?<=function \i\(\i\)\{)(?=return \i\(\i\.\i\.CLIENT_THEMES,\i\))/,
+                replace: "return true;",
+            }
+        },
+        {
+            find: "ProductCatalog.tsx",
+            replacement: {
+                match: /(?<=function \i\(\i\)\{)(?=return \i\(\i\.\i\.APP_ICONS,\i\))/,
+                replace: "return true;",
+            }
         },
         // Patch the emoji picker in voice calls to not be bypassed by fake nitro
         {
