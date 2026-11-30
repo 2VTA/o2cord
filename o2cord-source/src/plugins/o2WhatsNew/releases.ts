@@ -31,6 +31,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.110",
+        date: "November 30, 2026",
+        features: [
+            { plugin: "Bot tags", title: "Callie and Marie have their own colours", text: "The APP tag next to Callie is now pink, and next to Marie it is lime, instead of Discord's blue." }
+        ],
+        fixes: []
+    },
+    {
         version: "1.3.109",
         date: "November 30, 2026",
         features: [

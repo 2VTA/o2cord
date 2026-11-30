@@ -1,0 +1,15 @@
+/* the APP tag of o2cord's bots (index.ts marks them; never ":has" in o2cord styles) */
+span[data-o2-bot="callie"] {
+    background: #ff2d95 !important;
+    color: #fff !important;
+}
+
+span[data-o2-bot="marie"] {
+    background: #a3eb01 !important;
+    color: #14210a !important;
+}
+
+/* the word and the verified tick take the tag's colour */
+span[data-o2-bot] * {
+    color: inherit !important;
+}

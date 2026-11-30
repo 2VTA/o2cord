@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.109",
-    "hash":  "public-20261130150124",
+    "version":  "1.3.110",
+    "hash":  "public-20261130151725",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.109: fakenitro-stickers, serverlook-chat-only, alu-splatoon-frame",
+    "message":  "o2cord 1.3.110: bot-tag-colours",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",
