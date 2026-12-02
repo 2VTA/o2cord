@@ -6,8 +6,12 @@
         "accentColor2": 11837082,
         "nitro": true,
         "boostMonths": -1,
-        "customBadgeIds": [],
+        "customBadgeIds": [
+            "oldname"
+        ],
+        "oldName": "falhie#0002",
         "decorationAsset": "1341506443664162817",
+        "profileEffectId": "1217627233741443152",
         "profileFrameId": "1511834131242287195"
     },
     "933069627234344980": {
