@@ -120,7 +120,7 @@ export function allowDmsFromO2cord() {
 }
 
 // The DM channel with Callie, without navigating away from where the person is.
-async function getCallieDm(botId = CALLIE_ID): Promise<string | null> {
+export async function getCallieDm(botId = CALLIE_ID): Promise<string | null> {
     const existing = ChannelStore.getDMFromUserId(botId);
     if (existing) return existing;
 

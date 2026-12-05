@@ -9,6 +9,7 @@
 
 import "./styles.css";
 
+import { getCallieDm } from "@plugins/callieRequests";
 import { hasSong, SongTrigger } from "@plugins/profileSong";
 import { Devs } from "@utils/constants";
 import { getOwnProfileFrame, getPersonalFrame, getPublishedProfileFrame, loadOwnProfileFrame, loadPersonalFrame, type PersonalFrame, PROFILE_FRAME_CHANGED_EVENT, PROFILE_FRAME_OWNER_ID, type ProfileFrameId, setPersonalFrame, startPublishedFrames, stopPublishedFrames, SWITCHABLE_FRAME_ID } from "@utils/o2ProfileFrame";
@@ -22,7 +23,6 @@ import { ALOSH_PEEK, CHIBI_ART } from "./art";
 // debug o2 tab, everywhere else what Callie published for him (the default until then)
 // "checker": the purple checkered edge with their character on top, made for aloshsaudi (it never shows in the debug
 // o2 tab's list). They can switch it with the Splatoon one (see FrameSwitch).
-const CALLIE_CHANNEL_ID = "1538034368751083550"; // #callie
 
 export function frameFor(userId: string): Exclude<ProfileFrameId, "none"> | "checker" | undefined {
     if (userId === SWITCHABLE_FRAME_ID) return getPersonalFrame(UserStore.getCurrentUser()?.id === userId);
@@ -219,11 +219,16 @@ function FrameSwitch({ current }: { current: PersonalFrame; }) {
     async function change(e: React.MouseEvent) {
         e.stopPropagation();
         setPersonalFrame(next);
+        // in a private message to Callie, the way requests go: they don't need any channel permission for that
         try {
-            await RestAPI.post({ url: `/channels/${CALLIE_CHANNEL_ID}/messages`, body: { content: `-profile-frame ${next}` } });
+            const channelId = await getCallieDm();
+            if (!channelId) throw new Error("no DM with Callie");
+            await RestAPI.post({ url: `/channels/${channelId}/messages`, body: { content: `-profile-frame ${next}` } });
             showToast("Frame changed. Everyone else sees it within a few minutes.", Toasts.Type.SUCCESS);
-        } catch {
-            showToast("Changed for you only: couldn't reach #callie.", Toasts.Type.FAILURE);
+        } catch (err: any) {
+            const why = err?.body?.code === 50278 ? "allow direct messages from the o2cord server, then press again."
+                : "couldn't message Callie. Are your DMs open?";
+            showToast(`Changed for you only: ${why}`, Toasts.Type.FAILURE);
         }
     }
     return (

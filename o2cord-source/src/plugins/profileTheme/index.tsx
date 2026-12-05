@@ -999,13 +999,18 @@ function applyFullWindowPicture(element: HTMLElement, layer: HTMLElement, imageU
 
     const dims = getImageDims(imageUrl, scheduleProfileScans);
     const { offsetWidth: width, offsetHeight: height } = element;
+    // The two-column window is wider than it is tall: the picture keeps its own shape there and covers it (some of the
+    // top and bottom is cut). Stretching it sideways made everything look too wide.
+    const wide = width > height;
     const stretch = dims && width && height ? (width / height) / (dims.w / dims.h) : Infinity;
     // two values each: the dark layer first, then the picture
-    const size = Math.max(stretch, 1 / stretch) > MAX_FULL_STRETCH ? "cover, cover" : `cover, ${WIDER_USERS.has(userId) ? WIDER_BY : "100%"} 100%`;
+    const size = wide || Math.max(stretch, 1 / stretch) > MAX_FULL_STRETCH ? "cover, cover" : `cover, ${WIDER_USERS.has(userId) ? WIDER_BY : "100%"} 100%`;
     if (layer.style.getPropertyValue("background-size") !== size)
         layer.style.setProperty("background-size", size, "important");
-    // a covering picture keeps its top (where the face usually is)
-    layer.style.setProperty("background-position", "center, center top", "important");
+    // a covering picture keeps its top (where the face usually is), a little less strictly in the wide window
+    const position = wide ? "center, center 30%" : "center, center top";
+    if (layer.style.getPropertyValue("background-position") !== position)
+        layer.style.setProperty("background-position", position, "important");
 }
 
 function applyTargetFallback({ element, userId, imageUrl, frame }: ProfileThemeTarget) {

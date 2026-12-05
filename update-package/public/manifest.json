@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.110",
-    "hash":  "public-20261130151725",
+    "version":  "1.3.111",
+    "hash":  "public-20261205030641",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.110: bot-tag-colours",
+    "message":  "o2cord 1.3.111: alu-frame-by-dm, full-profile-new-layout",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",

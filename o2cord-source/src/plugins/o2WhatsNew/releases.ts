@@ -31,6 +31,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.111",
+        date: "December 5, 2026",
+        features: [],
+        fixes: [
+            { plugin: "Profile Frames", text: "ALU's frame switch now reaches Callie by private message, so it works without any channel permission." },
+            { plugin: "ProfileTheme", text: "The picture shows again in Discord's new two-column profile window, instead of being covered by a dark column." }
+        ]
+    },
+    {
         version: "1.3.110",
         date: "November 30, 2026",
         features: [
