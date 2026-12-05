@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.113",
-    "hash":  "public-20261205143916",
+    "version":  "1.3.114",
+    "hash":  "public-20261205145901",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.113: stay-installed-after-update, keeper-server-names, vhs-solid-server-settings",
+    "message":  "o2cord 1.3.114: gif-collections-back",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",

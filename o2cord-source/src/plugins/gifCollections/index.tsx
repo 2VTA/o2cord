@@ -34,24 +34,26 @@ export default definePlugin({
     },
 
     patches: [
+        // the GIF picker: its list of categories, and the results of an opened one
         {
-            find: "renderCategoryExtras",
+            find: "renderHeaderContent()",
             replacement: [
                 {
                     match: /(render\(\){)(.{1,50}getItemGrid)/,
                     replace: "$1;$self.insertCollections(this);$2",
                 },
                 {
-                    match: /("span",\{className:\i\.\i,children:)(\i)/,
-                    replace: "$1$self.hidePrefix($2),",
+                    match: /(renderContent\(\){)(.{1,50}resultItems)/,
+                    replace: "$1$self.renderContent(this);$2",
                 },
             ],
         },
+        // the name written on a category tile, without the collection prefix
         {
-            find: "renderHeaderContent()",
+            find: /\{name:\i,type:\i,truncateName:\i\}/,
             replacement: {
-                match: /(renderContent\(\){)(.{1,50}resultItems)/,
-                replace: "$1$self.renderContent(this);$2",
+                match: /(?<="span",\{className:.{0,60},children:)\i(?=\})/,
+                replace: "$self.hidePrefix($&)",
             },
         },
         {

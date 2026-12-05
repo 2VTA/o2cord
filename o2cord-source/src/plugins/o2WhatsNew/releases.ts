@@ -31,6 +31,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.114",
+        date: "December 5, 2026",
+        features: [],
+        fixes: [
+            { plugin: "GifCollections", text: "Your GIF collections show in the GIF picker again." }
+        ]
+    },
+    {
         version: "1.3.113",
         date: "December 5, 2026",
         features: [],
