@@ -31,6 +31,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.113",
+        date: "December 5, 2026",
+        features: [],
+        fixes: [
+            { plugin: "o2cord", text: "o2cord no longer disappears when Discord updates itself and is then closed without a normal quit." },
+            { plugin: "o2cord", text: "Small fix for Callie's website." },
+            { plugin: "VHS", text: "With a background picture, server settings stay solid instead of showing the app through them." }
+        ]
+    },
+    {
         version: "1.3.112",
         date: "December 5, 2026",
         features: [],

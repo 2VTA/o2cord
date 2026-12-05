@@ -17,7 +17,7 @@
 */
 
 import { app } from "electron";
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, writeFileSync } from "original-fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, watch, writeFileSync } from "original-fs";
 import { basename, dirname, join } from "path";
 
 function isNewer($new: string, old: string) {
@@ -78,6 +78,25 @@ else {
         console.error("[o2cord] Failed to repatch latest host update", err);
     }
 }
+
+// A Discord that gets killed (Task Manager, the PC going down, some update restarts) fires none of the quit events below,
+// so a new version is also patched as soon as its folder shows up. The updater builds it under a ".app-…" name and renames
+// it once it is complete, so it is never seen here half written.
+function watchForHostUpdate() {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+        watch(join(dirname(process.execPath), ".."), { persistent: false }, () => {
+            clearTimeout(timer);
+            timer = setTimeout(patchLatest, 2000);
+        }).on("error", err => console.error("[o2cord] Stopped watching for host updates", err));
+    } catch (err) {
+        console.error("[o2cord] Can't watch for host updates", err);
+    }
+    // in case the folder watch misses it
+    setInterval(patchLatest, 60_000).unref();
+}
+
+watchForHostUpdate();
 
 // Try to patch latest on before-quit
 // Discord's Win32 updater will call app.quit() on restart and open new version on will-quit

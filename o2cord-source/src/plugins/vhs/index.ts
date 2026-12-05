@@ -225,7 +225,13 @@ const PANEL_VAR = /^--(background-base-|background-(primary|secondary|secondary-
 // (panelSolid). Windows - settings, server settings, popups - keep their own solid colours: see-through, the whole app
 // showed through them.
 const panelAlpha = () => clamp(settings.store.panelSolid, 10, 90, 34) / 100;
-const WINDOWS = ':root [role="dialog"], :root [role="dialog"] [class*="theme-"]';
+// A full-screen page over the app (server settings) isn't marked as a dialog on every Discord, so it's also found by
+// being the layer after the app's own one, or by its settings view.
+const WINDOWS = [
+    '[role="dialog"]',
+    '[class*="layers_"] > [class*="baseLayer_"] ~ [class*="layer_"]',
+    '[class*="standardSidebarView_"]'
+].flatMap(w => [`:root ${w}`, `:root ${w} [class*="theme-"]`]).join(", ");
 
 // The picture waits for Discord to be loaded, so the blue PLAY screen comes first.
 let appReady = false;
