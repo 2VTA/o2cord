@@ -154,6 +154,14 @@ export function ChannelToolbarButton(props: ChannelToolbarButtonProps) {
 }
 
 const headerBarButtons = new Map<string, ButtonEntry>();
+
+export type HeaderTrayEntry = [id: string, entry: { render: HeaderBarButtonFactory; priority: number; }];
+let headerTray: ComponentType<{ entries: HeaderTrayEntry[]; }> | null = null;
+/** Lets a plugin lay the header bar buttons out its own way (null: the ordinary row). */
+export function setHeaderTray(tray: ComponentType<{ entries: HeaderTrayEntry[]; }> | null) {
+    headerTray = tray;
+    headerBarListeners.forEach(listener => listener());
+}
 const channelToolbarButtons = new Map<string, ButtonEntry>();
 
 const headerBarListeners = new Set<() => void>();
@@ -456,6 +464,15 @@ function HeaderBarButtons() {
     }, []);
 
     if (isStealthModeEnabled()) return null;
+
+    if (headerTray) {
+        const Tray = headerTray;
+        return (
+            <div className="vc-header-bar-btns" style={{ display: "contents" }}>
+                <Tray entries={Array.from(headerBarButtons).sort(([, a], [, b]) => a.priority - b.priority)} />
+            </div>
+        );
+    }
 
     if (isCompactModeEnabled()) {
         return (

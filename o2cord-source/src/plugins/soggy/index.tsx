@@ -10,7 +10,7 @@ import { definePluginSettings } from "@api/Settings";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 import { RenderModalProps } from "@vencord/discord-types";
-import { Modal,openModal, React } from "@webpack/common";
+import { Modal, openModal, React, RestAPI } from "@webpack/common";
 let boopSound: AudioPlayerInterface;
 let song: AudioPlayerInterface;
 
@@ -24,6 +24,38 @@ function assignBoop(url: string, volume: number) {
     boopSound?.delete();
     boopSound = createAudioPlayer(url, { volume, preload: true, persistent: true });
     boopSound.load();
+}
+
+// A picture pasted from Discord stops working after about a day (its link carries an end date). Discord renews such a
+// link for anyone who can still see the message, so an old one is renewed here and the chosen picture keeps showing.
+const renewed = new Map<string, Promise<string>>();
+const isAttachment = (url: string) => /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\//.test(url);
+function isOver(url: string) {
+    const end = /[?&]ex=([0-9a-f]+)/i.exec(url)?.[1];
+    return !end || parseInt(end, 16) * 1000 < Date.now() + 60_000;
+}
+
+async function workingLink(url: string): Promise<string> {
+    if (!isAttachment(url) || !isOver(url)) return url;
+    const earlier = await renewed.get(url);
+    if (earlier && !isOver(earlier)) return earlier;
+    const asked: Promise<string> = RestAPI.post({ url: "/attachments/refresh-urls", body: { attachment_urls: [url] } })
+        .then(res => res.body?.refreshed_urls?.[0]?.refreshed || url, () => url);
+    renewed.set(url, asked);
+    return asked;
+}
+
+function SoggyImage(props: React.ImgHTMLAttributes<HTMLImageElement>) {
+    const { imageLink } = settings.use(["imageLink"]);
+    const [src, setSrc] = React.useState(() => isAttachment(imageLink!) && isOver(imageLink!) ? undefined : imageLink);
+
+    React.useEffect(() => {
+        let live = true;
+        void workingLink(imageLink!).then(url => live && setSrc(url));
+        return () => { live = false; };
+    }, [imageLink]);
+
+    return <img alt="" {...props} src={src} />;
 }
 
 function SoggyModal(props: RenderModalProps) {
@@ -55,10 +87,9 @@ function SoggyModal(props: RenderModalProps) {
 
     return (
         <Modal {...props} size="dynamic" title="Soggy Cat">
-            <img
-                src={settings.store.imageLink}
+            <SoggyImage
                 onClick={boop}
-                style={{ display: "block" }}
+                style={{ display: "block", maxWidth: "80vw", maxHeight: "75vh" }}
             />
         </Modal>
     );
@@ -73,16 +104,7 @@ function SoggyButton() {
         <HeaderBarButton
             className="soggy-button"
             tooltip={settings.store.tooltipText}
-            icon={() => (
-                <img
-                    alt=""
-                    src={settings.store.imageLink}
-                    width={24}
-                    height={24}
-                    draggable={false}
-                    style={{ pointerEvents: "none" }}
-                />
-            )}
+            icon={() => <SoggyImage width={24} height={24} draggable={false} style={{ pointerEvents: "none", objectFit: "cover", borderRadius: 4 }} />}
             onClick={() => buildSoggyModal()}
             selected={false}
         />
@@ -142,16 +164,7 @@ export default definePlugin({
     dependencies: ["AudioPlayerAPI", "HeaderBarAPI"],
 
     headerBarButton: {
-        icon: () => (
-            <img
-                alt=""
-                src={settings.store.imageLink}
-                width={24}
-                height={24}
-                draggable={false}
-                style={{ pointerEvents: "none" }}
-            />
-        ),
+        icon: () => <SoggyImage width={24} height={24} draggable={false} style={{ pointerEvents: "none", objectFit: "cover", borderRadius: 4 }} />,
         render: SoggyButton
     },
 

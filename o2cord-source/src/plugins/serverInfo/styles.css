@@ -38,7 +38,8 @@
     border-bottom: 1px solid var(--border-subtle);
     margin: 20px 12px 0;
     display: flex;
-    gap: 40px;
+    flex-wrap: wrap;
+    gap: 10px 24px;
     align-items: stretch;
     flex-direction: row;
 }
@@ -52,6 +53,7 @@
 
 .vc-gp-tab-content {
     margin: 1em;
+    min-height: 320px;
 }
 
 .vc-gp-tab:where(.vc-gp-selected, :hover, :focus) {
@@ -93,6 +95,72 @@
 }
 .vc-gp-scroller {
     overflow-y: auto;
+}
+
+.vc-gp-person {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-default);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.vc-gp-person:hover {
+    background: var(--background-mod-subtle, rgba(255, 255, 255, 0.05));
+}
+
+.vc-gp-person-face {
+    position: relative;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+}
+
+.vc-gp-person-face img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+}
+
+.vc-gp-person-dot {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--background-base-low, #111214);
+    background: #80848e;
+}
+
+.vc-gp-status-online { background: #23a55a; }
+.vc-gp-status-idle { background: #f0b232; }
+.vc-gp-status-dnd { background: #f23f43; }
+.vc-gp-status-streaming { background: #593695; }
+
+.vc-gp-person-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.vc-gp-person-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vc-gp-person-sub {
+    color: var(--text-muted);
+    font-size: 12px;
 }
 
 .vc-gp-empty {

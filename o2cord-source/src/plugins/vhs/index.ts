@@ -106,6 +106,13 @@ const settings = definePluginSettings({
         default: 40,
         stickToMarkers: false
     },
+    panelSolid: {
+        type: OptionType.SLIDER,
+        description: "With a background picture: how solid Discord's panels are over it (channel list, chat, members). Higher = less see-through.",
+        markers: makeRange(10, 90, 10),
+        default: 34,
+        stickToMarkers: false
+    },
     tracking: {
         type: OptionType.BOOLEAN,
         description: "Tracking noise - a band of static that rolls up the screen every few seconds, and the head-switching noise at the bottom edge.",
@@ -214,8 +221,11 @@ export function gradeColor(r: number, g: number, b: number, grade: Grade): [numb
  * their own solid colours (they use the surface/floating variables, not these).
  */
 const PANEL_VAR = /^--(background-base-|background-(primary|secondary|secondary-alt|tertiary)$|bg-base-|background-gradient-|chat-background)/;
-// each nested panel only adds a light shade, so the chat (3 panels deep) still shows the picture
-const PANEL_ALPHA = 0.16;
+// Each nested panel adds a shade, so the chat (3 panels deep) still shows the picture. How much is the person's choice
+// (panelSolid). Windows - settings, server settings, popups - keep their own solid colours: see-through, the whole app
+// showed through them.
+const panelAlpha = () => clamp(settings.store.panelSolid, 10, 90, 34) / 100;
+const WINDOWS = ':root [role="dialog"], :root [role="dialog"] [class*="theme-"]';
 
 // The picture waits for Discord to be loaded, so the blue PLAY screen comes first.
 let appReady = false;
@@ -225,12 +235,15 @@ function buildVarsCss() {
     const grade = getGrade();
     const see = hasBackground();
     if ((!grade && !see) || !harvested.length) return "";
-    const lines = harvested.map(([name, r, g, b, a]) => {
+    const line = (name: string, r: number, g: number, b: number, alpha: number) => {
         const [R, G, B] = grade ? gradeColor(r, g, b, grade) : [r, g, b];
-        const alpha = see && PANEL_VAR.test(name) ? Math.min(a, PANEL_ALPHA) : a;
         return `    ${name}: rgba(${R}, ${G}, ${B}, ${+alpha.toFixed(3)}) !important;`;
-    });
-    return `:root, :root [class*="theme-"] {\n${lines.join("\n")}\n}`;
+    };
+    const block = (selector: string, lines: string[]) => `${selector} {\n${lines.join("\n")}\n}`;
+    const app = block(':root, :root [class*="theme-"]', harvested.map(([name, r, g, b, a]) => line(name, r, g, b, see && PANEL_VAR.test(name) ? Math.min(a, panelAlpha()) : a)));
+    if (!see) return app;
+    // after the rule above, so it wins inside windows
+    return `${app}\n${block(WINDOWS, harvested.filter(([name]) => PANEL_VAR.test(name)).map(([name, r, g, b, a]) => line(name, r, g, b, a)))}`;
 }
 
 // Discord's loading screen (spinning logo + "Did you know").

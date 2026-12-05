@@ -11,11 +11,10 @@ import { copyWithToast, getGuildAcronym, openImageModal, openUserProfile } from 
 import { classes } from "@utils/misc";
 import { useAwaiter } from "@utils/react";
 import { Guild, RenderModalProps, User } from "@vencord/discord-types";
-import { findComponentByCodeLazy, findCssClassesLazy } from "@webpack";
+import { findCssClassesLazy } from "@webpack";
 import { FluxDispatcher, Forms, GuildChannelStore, GuildMemberStore, GuildRoleStore, IconUtils, Modal,openModal, Parser, PresenceStore, RelationshipStore, SnowflakeUtils, TabBar, Timestamp, useEffect, UserStore, UserUtils, useState, useStateFromStores } from "@webpack/common";
 
 const IconClasses = findCssClassesLazy("icon", "acronym", "childWrapper");
-const FriendRow = findComponentByCodeLazy("discriminatorClass:", ".isMobileOnline", "avatarSrc:");
 
 const cl = classNameFactory("vc-gp-");
 
@@ -265,6 +264,28 @@ function IgnoredUserTab({ guild, setCount }: RelationshipProps) {
 }
 
 
+const STATUS: Record<string, string> = { online: "Online", idle: "Idle", dnd: "Do Not Disturb", streaming: "Streaming", offline: "Offline" };
+
+// Our own row: the one borrowed from Discord stopped drawing anything when Discord changed it.
+function PersonRow({ guild, id }: { guild: Guild; id: string; }) {
+    const user = UserStore.getUser(id);
+    const member = GuildMemberStore.getMember(guild.id, id);
+    const status = PresenceStore.getStatus(id) || "offline";
+    const name = member?.nick || (user as any)?.globalName || user?.username || id;
+    return (
+        <button className={cl("person")} onClick={() => openUserProfile(id)} title="Open profile">
+            <span className={cl("person-face")}>
+                {user && <img src={IconUtils.getUserAvatarURL(user, false, 64)} alt="" />}
+                <span className={classes(cl("person-dot"), cl(`status-${status}`))} />
+            </span>
+            <span className={cl("person-text")}>
+                <span className={cl("person-name")}>{name}</span>
+                <span className={cl("person-sub")}>{user?.username ?? id} · {STATUS[status] ?? status}</span>
+            </span>
+        </button>
+    );
+}
+
 function UserList(type: "friends" | "blocked" | "ignored", guild: Guild, ids: string[], setCount: (count: number) => void) {
     const missing = [] as string[];
     const members = [] as string[];
@@ -299,15 +320,7 @@ function UserList(type: "friends" | "blocked" | "ignored", guild: Guild, ids: st
 
     return (
         <div className={cl("scroller")}>
-            {members.map(id =>
-                <FriendRow
-                    key={id}
-                    user={UserStore.getUser(id)}
-                    status={PresenceStore.getStatus(id) || "offline"}
-                    onSelect={() => openUserProfile(id)}
-                    onContextMenu={() => { }}
-                />
-            )}
+            {members.map(id => <PersonRow key={id} guild={guild} id={id} />)}
             {!members.length && <Forms.FormText className={cl("empty")}>Nobody from this list is in the server.</Forms.FormText>}
         </div>
     );

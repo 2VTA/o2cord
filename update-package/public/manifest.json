@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.111",
-    "hash":  "public-20261205030641",
+    "version":  "1.3.112",
+    "hash":  "public-20261205053858",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.111: alu-frame-by-dm, full-profile-new-layout",
+    "message":  "o2cord 1.3.112: vhs-solid-windows, server-info-lists, toolbox-face, header-tray-hook, soggy-old-links",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",

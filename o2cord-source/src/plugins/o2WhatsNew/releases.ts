@@ -31,6 +31,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.112",
+        date: "December 5, 2026",
+        features: [],
+        fixes: [
+            { plugin: "VHS", text: "With a background picture, settings and popup windows are solid again, the server panels are less see-through, and a new slider sets how much." },
+            { plugin: "ServerInfo", text: "The Friends, Blocked and Ignored tabs show people again, and the window no longer scrolls sideways." },
+            { plugin: "o2cordToolbox", text: "The face on the toolbox button is sharp again, and it smiles when the menu is open (that picture was broken)." },
+            { plugin: "Soggy", text: "A button picture pasted from Discord no longer breaks after a day: the old link is renewed. The big picture also fits the screen." }
+        ]
+    },
+    {
         version: "1.3.111",
         date: "December 5, 2026",
         features: [],
