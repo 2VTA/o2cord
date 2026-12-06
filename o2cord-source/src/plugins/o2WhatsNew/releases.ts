@@ -31,6 +31,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.116",
+        date: "December 6, 2026",
+        features: [],
+        fixes: [
+            { plugin: "CustomTyping", text: "Custom typing phrases (\"is meowing...\") show again after Discord changed its typing line." }
+        ]
+    },
+    {
         version: "1.3.115",
         date: "December 6, 2026",
         features: [

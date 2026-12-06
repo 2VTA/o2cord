@@ -10,7 +10,7 @@ import { fetchWithGithubFallback } from "@utils/githubFallbackFetch";
 import definePlugin, { OptionType } from "@utils/types";
 import { Channel } from "@vencord/discord-types";
 import { findStoreLazy } from "@webpack";
-import { Forms, useStateFromStores } from "@webpack/common";
+import { Forms, UserStore } from "@webpack/common";
 
 // Set your own phrase with the bot's /set-typing-phrase command (self-serve,
 // no approval needed - it's short text, not an asset). Any o2cord user with
@@ -126,44 +126,34 @@ export default definePlugin({
 
     patches: [
         {
-            find: "#{intl::SEVERAL_USERS_TYPING_STRONG}",
-            group: true,
-            // TypingTweaks patches this exact same anchor for its own purpose
-            // (avatars/colors) - running both independently risks one's regex
-            // no longer matching after the other's replacement already ran.
-            // Simplest safe split: only patch here when TypingTweaks is off.
+            // Discord builds the typing line in one component; only the single-typer sentence is
+            // wrapped, and only an "is typing" in it is swapped (other fixed sentences stay as they are)
+            find: "typingSuggestion]??",
+            // TypingTweaks patches this same component for its own purpose
             predicate: () => !isPluginEnabled("TypingTweaks"),
-            replacement: [
-                {
-                    match: /(?<=function \i\(\i\)\{)(?=[^}]+?\{channel:\i,isThreadCreation:\i=!1,\.\.\.\i\})/,
-                    replace: "let o2TypingUserIds=$self.useTypingUserIds(arguments[0]?.channel);"
-                },
-                {
-                    match: /typingUsers:(\i)\?\[\]:\i,/,
-                    replace: "$&o2TypingUserIds:$1||typeof o2TypingUserIds==='undefined'?[]:o2TypingUserIds,"
-                },
-                {
-                    match: /(?<="aria-hidden":!0,children:)\i/,
-                    replace: "$self.renderTypingChildren(arguments[0]?.o2TypingUserIds,$&)"
-                }
-            ]
+            replacement: {
+                match: /(1===\i\.length\?\i=)(null!=\i\?\i\.intl\.format\(\i\[\i\.typingSuggestion\]\?\?\i\[\i\.\i\.UNSPECIFIED\],\{name:\i\}\):\i\.intl\.format\(\i\.t\.\i,\{a:\i\}\))/,
+                replace: "$1$self.phrase(arguments[0]?.channel,$2)"
+            }
         }
     ],
 
-    useTypingUserIds(channel: Channel | undefined): string[] {
-        return useStateFromStores([TypingStore], () =>
-            channel ? Object.keys(TypingStore.getTypingUsers(channel.id)) : []
-        );
-    },
+    // text = what Discord would show for one person typing (an array like [<strong>name</strong>, " is typing..."])
+    phrase(channel: Channel | undefined, text: unknown) {
+        try {
+            if (!channel || !Array.isArray(text)) return text;
+            const me = UserStore.getCurrentUser()?.id;
+            const ids = Object.keys(TypingStore.getTypingUsers(channel.id)).filter(id => id !== me);
+            if (ids.length !== 1) return text;
 
-    renderTypingChildren(userIds: string[] | undefined, children: unknown) {
-        if (!Array.isArray(children) || !Array.isArray(userIds) || userIds.length !== 1) return children;
+            const phrase = getPhraseForUser(ids[0]);
+            if (!phrase) return text;
 
-        const phrase = getPhraseForUser(userIds[0]);
-        if (!phrase) return children;
-
-        return children.map((c: unknown) =>
-            typeof c === "string" && /is typing/i.test(c) ? c.replace(/is typing/i, `is ${phrase}`) : c
-        );
+            return text.map((c: unknown) =>
+                typeof c === "string" && /is typing/i.test(c) ? c.replace(/is typing/i, `is ${phrase}`) : c
+            );
+        } catch {
+            return text;
+        }
     }
 });
