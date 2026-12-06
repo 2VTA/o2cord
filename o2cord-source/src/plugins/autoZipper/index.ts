@@ -9,7 +9,7 @@ import { EquicordDevs } from "@utils/constants";
 import { Logger } from "@utils/Logger";
 import definePlugin, { OptionType } from "@utils/types";
 import { ChannelStore, DraftType, SelectedChannelStore, UploadHandler } from "@webpack/common";
-import { zipSync } from "fflate";
+import { zip } from "fflate";
 
 const logger = new Logger("AutoZipper");
 
@@ -44,11 +44,16 @@ function shouldZipFile(file: File): boolean {
     return ext !== "" && extensionsToZip.has(ext);
 }
 
+// Zipped in fflate's worker threads: zipping on the main thread froze the whole Discord window for as long
+// as it took (seconds for a big .iso or a folder), so dropping such a file made Discord hang.
+const zipInWorker = (files: Record<string, Uint8Array>) =>
+    new Promise<Uint8Array>((resolve, reject) => zip(files, (err, out) => err ? reject(err) : resolve(out)));
+
 async function zipFile(file: File): Promise<File> {
     const arrayBuffer = await file.arrayBuffer();
     const data = new Uint8Array(arrayBuffer);
 
-    const zipData = zipSync({
+    const zipData = await zipInWorker({
         [file.name]: data
     });
 
@@ -57,7 +62,7 @@ async function zipFile(file: File): Promise<File> {
 }
 
 async function zipFolder(folderName: string, fileEntries: Record<string, Uint8Array>): Promise<File> {
-    const zipData = zipSync(fileEntries);
+    const zipData = await zipInWorker(fileEntries);
     return new File([zipData as BlobPart], `${folderName}.zip`, { type: "application/zip" });
 }
 

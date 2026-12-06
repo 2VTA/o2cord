@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.114",
-    "hash":  "public-20261205145901",
+    "version":  "1.3.115",
+    "hash":  "public-20261206233749",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.114: gif-collections-back",
+    "message":  "o2cord 1.3.115: autozipper-no-freeze, custom-typing-style",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",

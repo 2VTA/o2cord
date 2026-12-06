@@ -5,7 +5,7 @@
  */
 
 // "Callie requests" window: change requests (nameplate, profile theme, ussro2
-// background, typing phrase) sent to the Callie bot as a DM from the person's own
+// background) sent to the Callie bot as a DM from the person's own
 // account, so nobody has to know any command. Callie queues pictures for Ryder
 // to accept or reject and DMs back the result. See sendRequest below.
 
@@ -34,7 +34,8 @@ const REPLY_TIMEOUT_MS = 25_000;
 export const MAX_BYTES = 10 * 1024 * 1024;
 export const PHRASE_MAX = 40;
 
-type Kind = "nameplate" | "profile-theme" | "background" | "typing-phrase";
+// the cards of the window (the typing phrase is set from the CustomTypingStyle editor, not from a card here)
+type Kind = "nameplate" | "profile-theme" | "background";
 
 interface KindInfo {
     label: string;
@@ -74,10 +75,6 @@ const KINDS: Record<Kind, KindInfo> = {
         accept: "image/png,image/jpeg,image/webp,image/gif",
         aspect: "16 / 9",
         shape: 16 / 9
-    },
-    "typing-phrase": {
-        label: "Typing Phrase",
-        description: "Shows \"is <phrase>...\" instead of \"is typing...\"."
     }
 };
 
@@ -168,7 +165,7 @@ export async function stageUpload(file: File, channelId: string) {
     return { id: "0", filename: file.name, uploaded_filename: slot.upload_filename as string };
 }
 
-export async function sendRequest(kind: Kind | "clear-typing-phrase" | "custom-profile" | "share-plugin", payload: { file?: File; phrase?: string; frame?: ThemeFrame | null; }, bot: { id: string; name: string; } = { id: CALLIE_ID, name: "Callie" }): Promise<RequestResult> {
+export async function sendRequest(kind: Kind | "typing-phrase" | "clear-typing-phrase" | "custom-profile" | "share-plugin", payload: { file?: File; phrase?: string; frame?: ThemeFrame | null; }, bot: { id: string; name: string; } = { id: CALLIE_ID, name: "Callie" }): Promise<RequestResult> {
     try {
         const channelId = await getCallieDm(bot.id);
         if (!channelId) return { ok: false, text: NO_SHARED_SERVER, joinUrl: O2CORD_INVITE };
@@ -305,7 +302,6 @@ function CallieModal({ transitionState, onClose }: RenderModalProps) {
     const [file, setFile] = useState<File | null>(null);
     const [frame, setFrame] = useState<ThemeFrame | null>(null);
     const [fileUrl, setFileUrl] = useState<string | null>(null);
-    const [phrase, setPhrase] = useState("");
     const [status, setStatus] = useState<Status>({ state: "idle" });
     const inServer = useStateFromStores([GuildStore], () => !!GuildStore.getGuild(O2CORD_GUILD_ID));
 
@@ -320,8 +316,7 @@ function CallieModal({ transitionState, onClose }: RenderModalProps) {
     const info = KINDS[kind];
     const canFrame = FRAMEABLE.includes(kind) && !!fileUrl;
     const busy = status.state === "sending";
-    const isPhrase = kind === "typing-phrase";
-    const canSend = !busy && (isPhrase ? !!phrase.trim() : !!file);
+    const canSend = !busy && !!file;
 
     function pickKind(next: Kind) {
         if (busy) return;
@@ -356,18 +351,13 @@ function CallieModal({ transitionState, onClose }: RenderModalProps) {
         });
     }
 
-    async function send(what: Kind | "clear-typing-phrase") {
+    async function send(what: Kind) {
         setStatus({ state: "sending" });
-        const result = what === "typing-phrase"
-            ? await sendRequest(what, { phrase: phrase.trim().slice(0, PHRASE_MAX) })
-            : what === "clear-typing-phrase"
-                ? await sendRequest(what, {})
-                : await sendRequest(what, { file: file!, frame: FRAMEABLE.includes(what) ? frame : null });
+        const result = await sendRequest(what, { file: file!, frame: FRAMEABLE.includes(what) ? frame : null });
         setStatus({ state: "done", ok: result.ok, text: plain(result.text), joinUrl: result.joinUrl, fixDms: result.fixDms });
-        if (result.ok && what !== "clear-typing-phrase") {
+        if (result.ok) {
             setFile(null);
             setFrame(null);
-            setPhrase("");
         }
     }
 
@@ -404,26 +394,7 @@ function CallieModal({ transitionState, onClose }: RenderModalProps) {
                     </div>
                 </section>
 
-                {isPhrase ? (
-                    <section>
-                        <Text variant="heading-lg/semibold" className={classes(Margins.top16, Margins.bottom8)}>Your phrase</Text>
-                        <Forms.FormText className={Margins.bottom8}>Up to {PHRASE_MAX} characters. Applies right away, no review needed.</Forms.FormText>
-                        <div className="o2-callie-row">
-                            <div className="o2-callie-input">
-                                <TextInput
-                                    value={phrase}
-                                    onChange={(v: string) => setPhrase(v.slice(0, PHRASE_MAX))}
-                                    placeholder="gaming, cooking, plotting..."
-                                    onKeyDown={(e: { key: string; }) => {
-                                        if (e.key === "Enter" && canSend) send("typing-phrase");
-                                    }}
-                                />
-                            </div>
-                            <Button variant="secondary" size="small" disabled={busy} onClick={() => send("clear-typing-phrase")}>Clear mine</Button>
-                        </div>
-                        {phrase.trim() && <div className="o2-callie-phrase-demo"><b>You</b> is {phrase.trim()}...</div>}
-                    </section>
-                ) : (
+                {(
                     <section>
                         <Text variant="heading-lg/semibold" className={classes(Margins.top16, Margins.bottom8)}>Picture</Text>
                         <Forms.FormText className={Margins.bottom8}>
@@ -468,7 +439,7 @@ function CallieModal({ transitionState, onClose }: RenderModalProps) {
                         )}
                     </div>
                     <Button variant="primary" disabled={!canSend} onClick={() => send(kind)}>
-                        {busy ? "Sending..." : isPhrase ? "Set phrase" : "Send for review"}
+                        {busy ? "Sending..." : "Send for review"}
                     </Button>
                 </section>
                 </>}
@@ -485,6 +456,13 @@ export function openCallieModal() {
 // not part of the public build) hands its opener over here; without it nothing changes and a click opens Callie at once.
 let marieOpener: (() => void) | null = null;
 export function setMarieOpener(fn: (() => void) | null) { marieOpener = fn; }
+
+// Same idea for sending: the private Marie plugin plugs its sender in here, so public
+// plugins (CustomTypingStyle) can use it without importing the private one.
+type OwnerSender = (kind: "typing-phrase" | "clear-typing-phrase", opts: { target?: string; phrase?: string; }) => Promise<RequestResult>;
+let ownerSender: OwnerSender | null = null;
+export function setOwnerSender(fn: OwnerSender | null) { ownerSender = fn; }
+export function getOwnerSender() { return ownerSender; }
 
 const DOUBLE_CLICK_MS = 300;
 let pendingClick: ReturnType<typeof setTimeout> | null = null;
@@ -513,7 +491,7 @@ function CallieButton() {
 
 export default definePlugin({
     name: "CallieRequests",
-    description: "Send nameplate, profile theme, background and typing phrase requests to Callie from anywhere, without typing commands.",
+    description: "Send nameplate, profile theme and background requests to Callie from anywhere, without typing commands.",
     tags: ["Customisation"],
     authors: [Devs.Ryder],
     dependencies: ["HeaderBarAPI"],

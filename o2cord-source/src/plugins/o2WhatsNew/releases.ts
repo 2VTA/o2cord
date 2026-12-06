@@ -31,6 +31,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.115",
+        date: "December 6, 2026",
+        features: [
+            { plugin: "CustomTypingStyle", title: "Custom Typing Style", text: "Pick the emojis, the animation and the sentence people see when you type, like on the phone. Right-click the message box and choose Custom Typing Style. You can also write your own short phrase." }
+        ],
+        fixes: [
+            { plugin: "AutoZipper", text: "Dropping a folder or a big file (like an .iso) no longer freezes Discord while it is being zipped." },
+            { plugin: "CallieRequests", text: "The Typing Phrase card moved out of the Callie window into the new Custom Typing Style window." }
+        ]
+    },
+    {
         version: "1.3.114",
         date: "December 5, 2026",
         features: [],

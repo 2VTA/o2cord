@@ -97,6 +97,11 @@ function stopRegistryRefresh() {
     registryRefreshTimer = undefined;
 }
 
+// for the Marie window: what phrase a person has right now (so it can be edited, not retyped)
+export function getKnownPhrase(userId: string): string {
+    return getPhraseForUser(userId);
+}
+
 function getPhraseForUser(userId: string): string {
     void refreshRegistry();
     return remotePhrases[userId] ?? "";
