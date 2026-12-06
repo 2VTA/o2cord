@@ -31,6 +31,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.117",
+        date: "December 7, 2026",
+        features: [],
+        fixes: [
+            { plugin: "CustomTypingStyle", text: "Other people's custom typing emojis now show even if Discord hasn't turned the feature on for your account, and they are twice as big." },
+            { plugin: "CustomTypingStyle", text: "Now on by default, so everyone with o2cord sees your typing emojis." }
+        ]
+    },
+    {
         version: "1.3.116",
         date: "December 6, 2026",
         features: [],

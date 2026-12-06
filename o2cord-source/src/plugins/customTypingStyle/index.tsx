@@ -346,7 +346,20 @@ export default definePlugin({
     description: "The custom typing indicator editor from the phone app: pick up to 3 emojis, an animation and a sentence that everyone sees while you type.",
     tags: ["Appearance", "Customisation"],
     authors: [Devs.Ryder],
-    enabledByDefault: false,
+    enabledByDefault: true,
     settings,
-    contextMenus: { "textarea-context": chatBoxMenu }
+    contextMenus: { "textarea-context": chatBoxMenu },
+
+    patches: [
+        {
+            // Discord only draws other people's typing emojis for accounts its experiment is
+            // switched on for. The hook call stays (Discord's own bookkeeping), only its answer
+            // is forced to "on" so the emojis show on every account with this plugin.
+            find: 'useConfig({location:"TypingUsers"})',
+            replacement: {
+                match: /(\i)=(\i\.useConfig\(\{location:"TypingUsers"\}\))/,
+                replace: "$1=($2,!0)"
+            }
+        }
+    ]
 });
