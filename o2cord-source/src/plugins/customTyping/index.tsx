@@ -29,8 +29,47 @@ let lastRegistryRefresh = 0;
 let registryRefreshPromise: Promise<void> | null = null;
 let registryRefreshTimer: number | undefined;
 
+// One registry entry per person: the free phrase, and after a "§" the typing style that Discord's own
+// server refuses to save from the desktop app (emojis, animation, fixed sentence):
+//   "meowing"   |   "meowing§3.0.813575223814914079,🧡,!1531641254130094130~"   |   "§3.10.🧡,💙,💚~"
+// ("!" before an id = animated custom emoji). A plain phrase stays valid, so old entries keep working.
+export interface TypingEntryEmoji { id?: string | null; name?: string; animated?: boolean; }
+export interface TypingEntryStyle { emojis: TypingEntryEmoji[]; animation: number; typingSuggestion: number; }
+export interface TypingEntry { phrase: string; style: TypingEntryStyle | null; }
+
+const ENTRY_SEP = "§";
+const ENTRY_END = "~"; // closes the style part: a cut-off entry (an old bot trimming it) has no "~" and is ignored
+const ENTRY_MAX_LENGTH = 200;
+
+export function encodeTypingEntry(phrase: string, style: TypingEntryStyle | null): string {
+    const p = phrase.trim().slice(0, PHRASE_MAX_LENGTH).replaceAll(ENTRY_SEP, "");
+    if (!style || (!style.emojis.length && !style.typingSuggestion)) return p;
+    const emojis = style.emojis.slice(0, 3).map(e => e.id ? (e.animated ? "!" : "") + e.id : (e.name ?? "").replaceAll(",", "").replaceAll(ENTRY_SEP, "")).join(",");
+    return `${p}${ENTRY_SEP}${style.animation}.${p ? 0 : style.typingSuggestion}.${emojis}${ENTRY_END}`;
+}
+
+export function decodeTypingEntry(raw: unknown): TypingEntry {
+    if (typeof raw !== "string") return { phrase: "", style: null };
+    const at = raw.indexOf(ENTRY_SEP);
+    const phrase = (at < 0 ? raw : raw.slice(0, at)).trim().slice(0, PHRASE_MAX_LENGTH);
+    if (at < 0) return { phrase, style: null };
+
+    const m = /^(\d)\.(\d{1,2})\.(.*)~$/su.exec(raw.slice(at + 1));
+    if (!m) return { phrase, style: null };
+    const animation = Number(m[1]), typingSuggestion = Number(m[2]);
+    if (animation > 3 || typingSuggestion > 12) return { phrase, style: null };
+    const emojis: TypingEntryEmoji[] = m[3].split(",").filter(Boolean).slice(0, 3).map(t =>
+        /^!?\d{5,25}$/.test(t)
+            ? { id: t.replace("!", ""), name: "", animated: t.startsWith("!") }
+            : { id: null, name: t.slice(0, 16), animated: false }
+    );
+    if (!emojis.length && !typingSuggestion) return { phrase, style: null };
+    return { phrase, style: { emojis, animation: emojis.length === 3 ? animation : 0, typingSuggestion } };
+}
+
 function cleanPhrase(value: unknown): string {
-    return typeof value === "string" ? value.trim().slice(0, PHRASE_MAX_LENGTH) : "";
+    // the raw entry (phrase + style); it is decoded when it is read
+    return typeof value === "string" ? value.trim().slice(0, ENTRY_MAX_LENGTH) : "";
 }
 
 function cleanPhrases(raw: unknown): Phrases {
@@ -102,9 +141,28 @@ export function getKnownPhrase(userId: string): string {
     return getPhraseForUser(userId);
 }
 
-function getPhraseForUser(userId: string): string {
+// what was just saved from this window: used until the registry (GitHub's cache) has caught up, so the
+// editor never shows the old value again right after a save
+const justSaved = new Map<string, { raw: string; until: number; }>();
+export function rememberSavedEntry(userId: string, raw: string) {
+    justSaved.set(userId, { raw, until: Date.now() + 5 * 60_000 });
+}
+
+// a person's whole entry (phrase + style) as it is in the registry right now
+export function getKnownEntry(userId: string): TypingEntry {
     void refreshRegistry();
-    return remotePhrases[userId] ?? "";
+    const local = justSaved.get(userId);
+    if (local && local.until > Date.now()) return decodeTypingEntry(local.raw);
+    return decodeTypingEntry(remotePhrases[userId]);
+}
+
+// waits for a fresh copy of the registry (the editor opens with what is really saved)
+export function reloadTypingRegistry(): Promise<void> {
+    return refreshRegistry(true) ?? Promise.resolve();
+}
+
+function getPhraseForUser(userId: string): string {
+    return getKnownEntry(userId).phrase;
 }
 
 export default definePlugin({

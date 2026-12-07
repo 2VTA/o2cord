@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.117",
-    "hash":  "public-20261207000834",
+    "version":  "1.3.118",
+    "hash":  "public-20261207111312",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.117: typing-emojis-everywhere",
+    "message":  "o2cord 1.3.118: typing-style-saves",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",

@@ -13,7 +13,8 @@ import { ModalCloseButton as ModalCloseButtonRaw, ModalContent as ModalContentRa
 import definePlugin, { OptionType } from "@utils/types";
 import { findByCodeLazy } from "@webpack";
 
-import { getOwnerSender, plain, sendRequest } from "../callieRequests";
+import { getOwnerSender, sendRequest } from "../callieRequests";
+import { encodeTypingEntry, getKnownEntry, reloadTypingRegistry, rememberSavedEntry, TypingEntryStyle } from "../customTyping";
 import { EmojiStore, FluxDispatcher, GuildStore, Menu, React, RestAPI, UserStore } from "@webpack/common";
 
 // Discord already ships the Custom Typing Indicator (it shows other people's styles and saves yours),
@@ -149,8 +150,18 @@ function Picker({ onPick, onClear, hasValue }: { onPick(e: TypingEmoji): void; o
     );
 }
 
+const entryStyle = (s: TypingEntryStyle | null): TypingStyle | null => s && {
+    emojis: s.emojis.map(e => ({ id: e.id, name: e.name, animated: e.animated })),
+    animation: s.animation,
+    typingSuggestion: s.typingSuggestion
+};
+
 function Editor() {
-    const saved = React.useMemo(currentStyle, []);
+    const meId = UserStore.getCurrentUser()?.id ?? "";
+    const saved = React.useMemo(() => {
+        const mine = getKnownEntry(meId);
+        return entryStyle(mine.style) ?? currentStyle();
+    }, []);
     const [style, setStyle] = React.useState<TypingStyle>(saved);
     const [slot, setSlot] = React.useState<number | null>(null);
     const [busy, setBusy] = React.useState(false);
@@ -159,12 +170,28 @@ function Editor() {
 
     // the free phrase is not part of Discord's own style (that only takes the 12 fixed sentences): it goes
     // through the old Typing Phrase request, and only people with o2cord see it
-    const [phrase, setPhrase] = React.useState("");
-    const [phraseBase, setPhraseBase] = React.useState("");
+    const firstPhrase = React.useMemo(() => getKnownEntry(meId).phrase, []);
+    const [phrase, setPhrase] = React.useState(firstPhrase);
+    const [phraseBase, setPhraseBase] = React.useState(firstPhrase);
+    const touched = React.useRef(false);
     const nativeDirty = !sameStyle(style, base);
     const phraseDirty = phrase.trim() !== phraseBase;
     const dirty = nativeDirty || phraseDirty;
-    const set = (patch: Partial<TypingStyle>) => { setStyle(s => ({ ...s, ...patch })); setStatus(null); };
+    const set = (patch: Partial<TypingStyle>) => { touched.current = true; setStyle(s => ({ ...s, ...patch })); setStatus(null); };
+
+    // open with what is really saved: fetch a fresh registry and fill the window with it, unless he already started changing things
+    React.useEffect(() => {
+        let gone = false;
+        reloadTypingRegistry().then(() => {
+            if (gone || touched.current) return;
+            const e = getKnownEntry(meId);
+            const s = entryStyle(e.style);
+            if (s) { setStyle(s); setBase(s); }
+            setPhrase(e.phrase);
+            setPhraseBase(e.phrase);
+        });
+        return () => { gone = true; };
+    }, []);
 
     const pickInto = (e: TypingEmoji) => {
         if (slot == null) return;
@@ -213,36 +240,41 @@ function Editor() {
     const saveAll = async () => {
         setBusy(true);
         setStatus(null);
-        const notes: string[] = [];
         let ok = true;
+        let text = "";
         try {
             const p = phrase.trim().slice(0, 40);
             // with a free phrase the fixed sentence must stay on "is typing...", or it would hide the phrase
             const toSave: TypingStyle = p ? { ...style, typingSuggestion: 0 } : style;
-            if (nativeDirty || (p && style.typingSuggestion !== 0)) {
-                await saveStyle(toSave.emojis.length || toSave.typingSuggestion ? toSave : null);
+            const entry = encodeTypingEntry(p, toSave);
+
+            // Discord's own server ignores this save from the desktop app (it answers 200 and keeps the old value),
+            // so it is only a bonus for the day it accepts it; what everyone with o2cord sees comes from the registry
+            await saveStyle(toSave.emojis.length || toSave.typingSuggestion ? toSave : null).catch(() => { });
+
+            // Ryder's own things go through Marie (his private bot), everybody else through Callie
+            const me = UserStore.getCurrentUser()?.id;
+            const toMarie = me === String(Devs.Ryder.id) ? getOwnerSender() : null;
+            const r = toMarie
+                ? await toMarie(entry ? "typing-phrase" : "clear-typing-phrase", { target: me, ...(entry ? { phrase: entry } : {}) })
+                : entry ? await sendRequest("typing-phrase", { phrase: entry }) : await sendRequest("clear-typing-phrase", {});
+            ok = r.ok;
+            if (r.ok) {
+                rememberSavedEntry(String(me), entry);
                 setStyle(toSave);
                 setBase(toSave);
-                notes.push("Style saved.");
-            }
-            if (p !== phraseBase) {
-                // Ryder's own things go through Marie (his private bot), everybody else through Callie
-                const me = UserStore.getCurrentUser()?.id;
-                const toMarie = me === String(Devs.Ryder.id) ? getOwnerSender() : null;
-                const r = toMarie
-                    ? await toMarie(p ? "typing-phrase" : "clear-typing-phrase", { target: me, ...(p ? { phrase: p } : {}) })
-                    : p ? await sendRequest("typing-phrase", { phrase: p }) : await sendRequest("clear-typing-phrase", {});
-                ok = r.ok;
-                notes.push(plain(r.text));
-                if (r.ok) setPhraseBase(p);
+                setPhraseBase(p);
+                text = entry ? "Saved. Everyone with o2cord sees it within about a minute." : "Back to the normal typing indicator.";
+            } else {
+                text = r.text.replace(/\*\*|`/g, "").replace(/<@!?\d+>/g, "you");
             }
         } catch (err: any) {
             ok = false;
-            notes.push("Discord refused it: " + (err?.body?.message ?? err?.message ?? "unknown error"));
+            text = "Couldn't save: " + (err?.body?.message ?? err?.message ?? "unknown error");
         } finally {
             setBusy(false);
         }
-        setStatus({ ok, text: notes.join(" ") });
+        setStatus({ ok, text });
     };
 
     const three = style.emojis.length === 3;
@@ -350,16 +382,39 @@ export default definePlugin({
     settings,
     contextMenus: { "textarea-context": chatBoxMenu },
 
+    // what Discord draws for someone typing: the style they saved through o2cord wins over Discord's own
+    // (which only people on its experiment get)
+    config(userId: string, discordsOwn: unknown) {
+        try {
+            const s = getKnownEntry(userId).style;
+            if (!s) return discordsOwn;
+            return {
+                emojis: s.emojis.map(e => e.id ? { id: e.id, name: "", animated: e.animated } : { name: e.name }),
+                animation: s.animation,
+                typingSuggestion: s.typingSuggestion
+            };
+        } catch {
+            return discordsOwn;
+        }
+    },
+
     patches: [
         {
             // Discord only draws other people's typing emojis for accounts its experiment is
             // switched on for. The hook call stays (Discord's own bookkeeping), only its answer
             // is forced to "on" so the emojis show on every account with this plugin.
             find: 'useConfig({location:"TypingUsers"})',
-            replacement: {
-                match: /(\i)=(\i\.useConfig\(\{location:"TypingUsers"\}\))/,
-                replace: "$1=($2,!0)"
-            }
+            replacement: [
+                {
+                    match: /(\i)=(\i\.useConfig\(\{location:"TypingUsers"\}\))/,
+                    replace: "$1=($2,!0)"
+                },
+                {
+                    // the style a person saved through o2cord wins over the one Discord sends
+                    match: /(\i\.\i\.getCustomTypingIndicatorConfig\((\i)\))/,
+                    replace: "$self.config($2,$1)"
+                }
+            ]
         }
     ]
 });

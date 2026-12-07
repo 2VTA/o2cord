@@ -31,6 +31,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.118",
+        date: "December 7, 2026",
+        features: [],
+        fixes: [
+            { plugin: "CustomTypingStyle", text: "Your typing style (emojis, animation, sentence or own phrase) now really saves, and everyone with o2cord sees it. Before, Discord silently ignored the save from the desktop app and your choice went back to the old one after a restart." }
+        ]
+    },
+    {
         version: "1.3.117",
         date: "December 7, 2026",
         features: [],
