@@ -15,7 +15,7 @@ import { findByCodeLazy } from "@webpack";
 
 import { getOwnerSender, sendRequest } from "../callieRequests";
 import { encodeTypingEntry, getKnownEntry, reloadTypingRegistry, rememberSavedEntry, TypingEntryStyle } from "../customTyping";
-import { EmojiStore, FluxDispatcher, GuildStore, Menu, React, RestAPI, UserStore } from "@webpack/common";
+import { EmojiStore, GuildStore, Menu, React, UserStore } from "@webpack/common";
 
 // Discord already ships the Custom Typing Indicator (it shows other people's styles and saves yours),
 // but only the phone app has the editor. This is that editor for the desktop.
@@ -74,24 +74,6 @@ const normalize = (s: TypingStyle) => ({
     t: s.typingSuggestion
 });
 
-// the same shape Discord's own save sends (custom emoji by id, normal emoji as the character)
-function toWire(s: TypingStyle) {
-    return {
-        emojis: s.emojis.map(e => e.id ? { custom_emoji_id: e.id } : { unicode_emoji: e.name }),
-        animation: s.emojis.length === 3 ? s.animation : 0,
-        typing_suggestion: s.typingSuggestion
-    };
-}
-
-async function saveStyle(s: TypingStyle | null) {
-    const res = await RestAPI.patch({
-        url: "/users/@me",
-        body: { typing_indicator_style: s ? toWire(s) : null }
-    });
-    // let Discord's stores take the new user, like its own profile save does
-    if (res?.body) FluxDispatcher.dispatch({ type: "CURRENT_USER_UPDATE", user: res.body });
-}
-
 const emojiUrl = (id: string, animated?: boolean) => `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "png"}?size=48&quality=lossless`;
 
 function EmojiView({ e }: { e: TypingEmoji; }) {
@@ -130,7 +112,15 @@ function serverEmojis(): TypingEmoji[] {
 // Discord's own emoji picker (the one reactions use), so it looks and searches exactly like the chat one
 const DiscordEmojiPicker = findByCodeLazy('location:"message_reaction"');
 
+// o2cord draws the typing line itself from the emoji's picture, so server (Nitro) emojis need no Nitro in
+// THIS picker. Only while it is open: the chat's own picker keeps its locks.
+let typingPickerOpen = false;
+
 function Picker({ onPick, onClear, hasValue }: { onPick(e: TypingEmoji): void; onClear(): void; hasValue: boolean; }) {
+    // set before Discord's picker works out its first locks
+    React.useState(() => { typingPickerOpen = true; return null; });
+    React.useEffect(() => () => { typingPickerOpen = false; }, []);
+
     return (
         <div className="o2ct-picker">
             <DiscordEmojiPicker
@@ -221,36 +211,19 @@ function Editor() {
         setSlot(null);
     };
 
-    const save = async (value: TypingStyle | null) => {
+    // Save and Reset both write the registry entry (Discord's own server ignores a typing-style save from
+    // the desktop app: it answers 200 and keeps the old value). An empty entry removes it.
+    const store = async (value: TypingStyle, ownPhrase: string) => {
         setBusy(true);
         setStatus(null);
-        try {
-            await saveStyle(value);
-            const next = value ?? { ...EMPTY, emojis: [] };
-            setStyle(next);
-            setBase(next);
-            setStatus({ ok: true, text: value ? "Saved. Everyone who sees you typing gets this now." : "Reset to the normal typing indicator." });
-        } catch (err: any) {
-            setStatus({ ok: false, text: "Discord refused it: " + (err?.body?.message ?? err?.message ?? "unknown error") });
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const saveAll = async () => {
-        setBusy(true);
-        setStatus(null);
+        setSlot(null);
         let ok = true;
         let text = "";
         try {
-            const p = phrase.trim().slice(0, 40);
+            const p = ownPhrase.trim().slice(0, 40);
             // with a free phrase the fixed sentence must stay on "is typing...", or it would hide the phrase
-            const toSave: TypingStyle = p ? { ...style, typingSuggestion: 0 } : style;
+            const toSave: TypingStyle = p ? { ...value, typingSuggestion: 0 } : value;
             const entry = encodeTypingEntry(p, toSave);
-
-            // Discord's own server ignores this save from the desktop app (it answers 200 and keeps the old value),
-            // so it is only a bonus for the day it accepts it; what everyone with o2cord sees comes from the registry
-            await saveStyle(toSave.emojis.length || toSave.typingSuggestion ? toSave : null).catch(() => { });
 
             // Ryder's own things go through Marie (his private bot), everybody else through Callie
             const me = UserStore.getCurrentUser()?.id;
@@ -261,8 +234,10 @@ function Editor() {
             ok = r.ok;
             if (r.ok) {
                 rememberSavedEntry(String(me), entry);
+                touched.current = true;
                 setStyle(toSave);
                 setBase(toSave);
+                setPhrase(p);
                 setPhraseBase(p);
                 text = entry ? "Saved. Everyone with o2cord sees it within about a minute." : "Back to the normal typing indicator.";
             } else {
@@ -337,8 +312,8 @@ function Editor() {
             <div className={"o2ct-status" + (status ? (status.ok ? " ok" : " err") : "")}>{status?.text}</div>
             <div className="o2ct-actions">
                 <button className="o2ct-btn" disabled={busy} onClick={surprise}>Surprise Me</button>
-                <button className="o2ct-btn danger" disabled={busy} onClick={() => save(null)}>Reset</button>
-                <button className="o2ct-btn save" disabled={busy || !dirty} onClick={saveAll}>Save</button>
+                <button className="o2ct-btn danger" disabled={busy} onClick={() => store({ ...EMPTY, emojis: [] }, "")}>Reset</button>
+                <button className="o2ct-btn save" disabled={busy || !dirty} onClick={() => store(style, phrase)}>Save</button>
             </div>
         </div>
     );
@@ -384,6 +359,12 @@ export default definePlugin({
 
     // what Discord draws for someone typing: the style they saved through o2cord wins over Discord's own
     // (which only people on its experiment get)
+    // asked by Discord's "why can't this emoji be used?" check: usable while our typing picker is open
+    // (never one that is limited to a role, or that the server lost)
+    unlockInTypingPicker(emoji: any) {
+        return typingPickerOpen && !!emoji?.id && emoji.available !== false && !emoji.roles?.length;
+    },
+
     config(userId: string, discordsOwn: unknown) {
         try {
             const s = getKnownEntry(userId).style;
@@ -399,6 +380,14 @@ export default definePlugin({
     },
 
     patches: [
+        {
+            // server emojis unlocked in the typing picker only (see unlockInTypingPicker)
+            find: ".GUILD_SUBSCRIPTION_UNAVAILABLE;",
+            replacement: {
+                match: /(?<=function \i\(\i\)\{)(?=let\{emoji:\i,channel:\i,guildId:\i=\i\?\.getGuildId\(\),intention:)/,
+                replace: "if($self.unlockInTypingPicker(arguments[0]?.emoji))return null;"
+            }
+        },
         {
             // Discord only draws other people's typing emojis for accounts its experiment is
             // switched on for. The hook call stays (Discord's own bookkeeping), only its answer

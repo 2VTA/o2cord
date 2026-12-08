@@ -31,6 +31,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.119",
+        date: "December 8, 2026",
+        features: [
+            { plugin: "EditUsers", title: "Change how anyone looks, only for you", text: "Turn on EditUsers in Plugins and restart. Then right-click anyone (or open the ⋯ menu on their profile) and choose Edit User: name and name colour, avatar, banner, pronouns, message tag, decoration, effect, nameplate and frame. Nobody else sees the changes.", image: IMAGES.editUsers }
+        ],
+        fixes: [
+            { plugin: "CustomTypingStyle", text: "You can now use server emojis in your typing style without Nitro." },
+            { plugin: "CustomTypingStyle", text: "Reset now really removes your saved typing style." }
+        ]
+    },
+    {
         version: "1.3.118",
         date: "December 7, 2026",
         features: [],
