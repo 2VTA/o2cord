@@ -35,6 +35,8 @@ import { onceReady } from "@webpack";
 import { FluxDispatcher, UserStore } from "@webpack/common";
 
 import { BOOT_ART, O2_LOGO, O2CORD_LOGO } from "./bootArt";
+import { BootColorMode, BootColors, paintArt, Run } from "./bootColors";
+import { loadFrames, saveFrames } from "./bootImage";
 import { BootPictureSetting } from "./BootPicture";
 
 // Turned on once automatically on first launch after the update ("publish
@@ -114,9 +116,34 @@ const settings = definePluginSettings({
         default: "",
         hidden: true
     },
+    bootColorMode: { type: OptionType.STRING, description: "", default: "theme", hidden: true },
+    bootColor: { type: OptionType.STRING, description: "", default: "#ff5fb0", hidden: true },
+    bootGradient: { type: OptionType.STRING, description: "", default: "rainbow", hidden: true },
+    bootGradientFrom: { type: OptionType.STRING, description: "", default: "#ff5fb0", hidden: true },
+    bootGradientTo: { type: OptionType.STRING, description: "", default: "#3da5ff", hidden: true },
+    bootGradientSideways: { type: OptionType.BOOLEAN, description: "", default: false, hidden: true },
+    bootArtColors: { type: OptionType.STRING, description: "", default: "", hidden: true },
+    bootSize: { type: OptionType.NUMBER, description: "", default: 60, hidden: true },
+    bootPaint: { type: OptionType.STRING, description: "", default: "", hidden: true },
+    // more than 1 = the picture moves; the frames themselves are in DataStore
+    bootFrameCount: { type: OptionType.NUMBER, description: "", default: 0, hidden: true },
     bootPicture: {
         type: OptionType.COMPONENT,
-        component: () => BootPictureSetting({ value: settings.store.bootArt ?? "", onChange: v => { settings.store.bootArt = v; } })
+        component: () => BootPictureSetting({
+            value: settings.store.bootArt ?? "",
+            size: settings.store.bootSize || 60,
+            onSize: cols => { settings.store.bootSize = cols; },
+            colors: bootColors(),
+            themeColor: getProfile().fg,
+            onArt: (art, pictureColors, frames) => {
+                void saveFrames(frames);
+                settings.store.bootFrameCount = frames.length > 1 ? frames.length : 0;
+                settings.store.bootArtColors = pictureColors;
+                settings.store.bootArt = art;
+            },
+            onColors: saveBootColors,
+            onPreview: previewBoot
+        })
     },
     colorMode: {
         type: OptionType.SELECT,
@@ -226,10 +253,39 @@ function getProfile(): Profile {
     return { label: "Custom", short: "Custom", fg, bg };
 }
 
-function getBootArt(): readonly string[] {
+function rawBootArt(): readonly string[] {
     const custom = settings.store.bootArt;
+    return custom ? custom.split("\n") : BOOT_ART;
+}
+
+function getBootArt(): readonly string[] {
     // pasted text can hold backslashes and quotes, which would end the CSS content string
-    return custom ? custom.split("\n").map(l => l.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")) : BOOT_ART;
+    return rawBootArt().map(l => l.replace(/\\/g, "\\\\").replace(/"/g, "\\\""));
+}
+
+function bootColors(): BootColors {
+    const s = settings.store;
+    return {
+        mode: (s.bootColorMode || "theme") as BootColorMode,
+        one: s.bootColor || "#ff5fb0",
+        gradient: s.bootGradient || "rainbow",
+        from: s.bootGradientFrom || "#ff5fb0",
+        to: s.bootGradientTo || "#3da5ff",
+        sideways: !!s.bootGradientSideways,
+        picture: s.bootArtColors || "",
+        paint: s.bootPaint || ""
+    };
+}
+
+function saveBootColors(patch: Partial<BootColors>) {
+    const s = settings.store;
+    if (patch.mode !== undefined) s.bootColorMode = patch.mode;
+    if (patch.one !== undefined) s.bootColor = patch.one;
+    if (patch.gradient !== undefined) s.bootGradient = patch.gradient;
+    if (patch.from !== undefined) s.bootGradientFrom = patch.from;
+    if (patch.to !== undefined) s.bootGradientTo = patch.to;
+    if (patch.sideways !== undefined) s.bootGradientSideways = patch.sideways;
+    if (patch.paint !== undefined) s.bootPaint = patch.paint;
 }
 
 function hexToRgb(hex: string) {
@@ -352,7 +408,12 @@ const LOADER = "[class*=\"container_\"][class*=\"fixClipping_\"]:has(video[class
 // screen stays up at least that long plus BOOT_HOLD, so it can be seen even
 // on a quick reload (Discord's own loading screen is gone after 1-3s).
 let bootTypeSeconds = 3;
+// when each row of the picture appears, for the coloured picture (its own element)
+let bootArtTimes: number[] = [];
 const BOOT_HOLD = 1.6;
+// a moving picture stays longer, to be seen moving
+const BOOT_HOLD_MOVING = 3.5;
+const isMoving = () => !!settings.store.bootArt && (settings.store.bootFrameCount ?? 0) > 1;
 const BOOT_MAX_MS = 15_000;
 
 function loaderCss(profile: Profile, font: typeof FONTS[string], mode: ColorMode) {
@@ -378,6 +439,10 @@ function loaderCss(profile: Profile, font: typeof FONTS[string], mode: ColorMode
         text("C:\\\\>") // CSS "\\" = one backslash on screen
     ];
     const n = lines.length;
+    const artRows = rawBootArt().length;
+    const artStart = n - 2 - artRows;
+    // a coloured or moving picture is drawn by its own element, so its rows are left empty in the typed text
+    const separate = isMoving() || !!paintArt(rawBootArt(), bootColors());
     const fg = hexToRgb(profile.fg);
     const family = font.family ? `${font.family}, Consolas, monospace` : "Consolas, monospace";
 
@@ -389,6 +454,7 @@ function loaderCss(profile: Profile, font: typeof FONTS[string], mode: ColorMode
         return { at: elapsed, height: `calc(${i + 1} * 1.35em)` };
     });
     bootTypeSeconds = elapsed;
+    bootArtTimes = stops.slice(artStart, artStart + artRows).map(k => k.at + 0.1);
     const typeTime = elapsed.toFixed(2);
     const keyframes = stops.map(k => `    ${(k.at / elapsed * 100).toFixed(3)}% { height: ${k.height}; }`).join("\n");
 
@@ -440,7 +506,7 @@ ${LOADER} > [class*="content_"] {
 
 /* The boot text, revealed one line at a time. */
 #o2-retro-boot::before {
-    content: "${lines.map(l => l.s).join("\\A ")}";
+    content: "${lines.map((l, i) => separate && i >= artStart && i < artStart + artRows ? "" : l.s).join("\\A ")}";
     white-space: pre;
     top: 48px;
     left: 56px;
@@ -452,6 +518,31 @@ ${LOADER} > [class*="content_"] {
 @keyframes o2-retro-boot {
     0% { height: 0; }
 ${keyframes}
+}
+
+#o2-retro-boot > .o2-retro-art {
+    position: absolute;
+    top: calc(48px + ${artStart} * 1.35em);
+    left: 56px;
+    font-family: ${family};
+    font-size: ${fontSize};
+    line-height: 1.35;
+    white-space: pre;
+    color: ${profile.fg};
+}
+
+.o2-retro-art > div {
+    height: 1.35em;
+    opacity: 0;
+    animation: o2-retro-art 0.01s linear forwards;
+}
+
+.o2-retro-art span {
+    text-shadow: 0 0 2px, 0 0 8px;
+}
+
+@keyframes o2-retro-art {
+    to { opacity: 1; }
 }
 
 /* Block cursor right after the "C:\\>" prompt on the last line. */
@@ -475,6 +566,7 @@ ${keyframes}
 @media (prefers-reduced-motion: reduce) {
     #o2-retro-boot::before { animation: none; height: calc(${n} * 1.35em); }
     #o2-retro-boot::after { animation: none; opacity: 1; }
+    .o2-retro-art > div { animation: none; opacity: 1; }
 }`;
 }
 
@@ -661,19 +753,88 @@ let bootEl: HTMLElement | null = null;
 let bootShown = false;
 let bootTimer: ReturnType<typeof setInterval> | undefined;
 
+const plainRuns = (lines: readonly string[]) => lines.map(text => [{ text, color: "" }]);
+
+function fillRow(line: HTMLElement, runs: Run[]) {
+    line.replaceChildren(...runs.map(run => {
+        const span = document.createElement("span");
+        if (run.color) span.style.color = run.color;
+        span.textContent = run.text;
+        return span;
+    }));
+}
+
+// the moving picture: every frame is coloured once, then only the rows that changed are redrawn
+async function playBoot(el: HTMLElement, rows: HTMLElement[]) {
+    const frames = await loadFrames(settings.store.bootArt ?? "");
+    if (frames.length < 2) return;
+    const colors = bootColors();
+    const drawn = frames.map(f => {
+        const lines = f.art.split("\n");
+        const runs = paintArt(lines, { ...colors, picture: f.colors }) ?? plainRuns(lines);
+        return runs.map(r => ({ runs: r, key: JSON.stringify(r) }));
+    });
+    let at = 0;
+    const next = () => {
+        if (!el.isConnected) return;
+        const before = drawn[at];
+        at = (at + 1) % drawn.length;
+        rows.forEach((line, r) => {
+            const now = drawn[at][r];
+            if (now && now.key !== before[r]?.key) fillRow(line, now.runs);
+        });
+        setTimeout(next, frames[at].ms);
+    };
+    setTimeout(next, frames[0].ms);
+}
+
+function createBoot() {
+    const el = document.createElement("div");
+    el.id = "o2-retro-boot";
+    el.setAttribute("aria-hidden", "true");
+
+    const moving = isMoving();
+    const painted = paintArt(rawBootArt(), bootColors());
+    if (painted || moving) {
+        const art = document.createElement("div");
+        art.className = "o2-retro-art";
+        const rows = (painted ?? plainRuns(rawBootArt())).map((runs, row) => {
+            const line = document.createElement("div");
+            line.style.animationDelay = `${(bootArtTimes[row] ?? 0).toFixed(2)}s`;
+            fillRow(line, runs);
+            return line;
+        });
+        art.append(...rows);
+        el.append(art);
+        if (moving) void playBoot(el, rows);
+    }
+
+    document.body.appendChild(el);
+    return el;
+}
+
+// "Show the boot screen now" in the settings: the same screen, closed by a click or by itself
+function previewBoot() {
+    if (!style) return false;
+    update();
+    hideBoot(true);
+    const el = bootEl = createBoot();
+    el.style.pointerEvents = "auto";
+    el.addEventListener("click", () => hideBoot(false));
+    bootTimer = setTimeout(() => hideBoot(false), (bootTypeSeconds + 4) * 1000) as unknown as ReturnType<typeof setInterval>;
+    return true;
+}
+
 function showBoot() {
     if (bootShown) return;
     bootShown = true;
     const stillLoading = !!document.querySelector(LOADER) || !UserStore?.getCurrentUser?.();
     if (!stillLoading) return;
 
-    bootEl = document.createElement("div");
-    bootEl.id = "o2-retro-boot";
-    bootEl.setAttribute("aria-hidden", "true");
-    document.body.appendChild(bootEl);
+    bootEl = createBoot();
 
     const started = performance.now();
-    const minMs = (bootTypeSeconds + 0.1 + BOOT_HOLD) * 1000;
+    const minMs = (bootTypeSeconds + 0.1 + (isMoving() ? BOOT_HOLD_MOVING : BOOT_HOLD)) * 1000;
     bootTimer = setInterval(() => {
         const t = performance.now() - started;
         const loaded = !document.querySelector(LOADER) && !!UserStore?.getCurrentUser?.();
@@ -962,6 +1123,12 @@ const SETTINGS_PREFIX = "plugins.RetroTerminal";
 
 let active = false;
 
+// The boot picture's choices (settings named boot...) only matter to the boot screen, which rebuilds the theme
+// itself when it is shown. Rebuilding the whole theme (~100ms) on every colour change made the picker stutter.
+function onSettingsChanged(_: unknown, path: string) {
+    if (!path.startsWith(`${SETTINGS_PREFIX}.boot`)) update();
+}
+
 // "Discord's own colours" ignores the colour profile, so picking a profile there
 // looked broken (Ryder: none of the colours work). Picking one now also turns the
 // phosphor colour back on.
@@ -983,7 +1150,7 @@ function activate() {
     addLayers();
     watchFx();
     showBoot();
-    SettingsStore.addPrefixChangeListener(SETTINGS_PREFIX, update);
+    SettingsStore.addPrefixChangeListener(SETTINGS_PREFIX, onSettingsChanged);
     SettingsStore.addChangeListener(PROFILE_PATH, onProfilePicked);
     // Discord loads some stylesheets a little after startup - read the
     // colours once more then so late-defined variables get recoloured too.
@@ -1001,7 +1168,7 @@ function deactivate() {
     if (!active) return;
     active = false;
     clearTimeout(reharvestTimer);
-    SettingsStore.removePrefixChangeListener(SETTINGS_PREFIX, update);
+    SettingsStore.removePrefixChangeListener(SETTINGS_PREFIX, onSettingsChanged);
     SettingsStore.removeChangeListener(PROFILE_PATH, onProfilePicked);
     style?.remove();
     varsStyle?.remove();

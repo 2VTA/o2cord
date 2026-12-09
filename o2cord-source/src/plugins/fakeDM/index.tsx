@@ -7,11 +7,12 @@
 import "./styles.css";
 
 import { ChatBarButton, ChatBarButtonFactory } from "@api/ChatButtons";
+import { findGroupChildrenByChildId } from "@api/ContextMenu";
 import { Devs } from "@utils/constants";
-import { canUseFakeDM } from "@utils/o2Debug";
+import { canUseFakeDM, DEBUG_ACCESS_UPDATED_EVENT } from "@utils/o2Debug";
 import definePlugin from "@utils/types";
 import { findStoreLazy } from "@webpack";
-import { FluxDispatcher, React, ReactDOM,SelectedChannelStore, UserStore } from "@webpack/common";
+import { createRoot, FluxDispatcher, Menu, React, ReactDOM,SelectedChannelStore, UserStore } from "@webpack/common";
 
 // ─── Unique IDs ─────────────────────────────────────────────────────────────
 let _idCounter = 0;
@@ -558,10 +559,50 @@ function FakeDMIcon({ height = 20, width = 20, className }: any) {
     );
 }
 
+// ─── Opening the panel without the chat-bar button ────────────────────────────
+// Alosh's Discord did not show the button although everything said it should. So the panel can also be opened with
+// Ctrl+Alt+F and from the text box's right-click menu - neither depends on the button being drawn.
+let _standalone: { root: any; host: HTMLElement; } | null = null;
+let _keyHandler: ((e: KeyboardEvent) => void) | null = null;
+
+function closeStandalone() {
+    if (!_standalone) return;
+    const { root, host } = _standalone;
+    _standalone = null;
+    try { root.unmount(); } catch { /* already gone */ }
+    host.remove();
+}
+
+function openStandalone() {
+    if (!canUseFakeDM()) return;
+    if (_standalone) return closeStandalone();
+    const host = document.body.appendChild(document.createElement("div"));
+    host.id = "fakedm-standalone";
+    const root = createRoot(host);
+    _standalone = { root, host };
+    // the panel sits above the rectangle it is given: use the bottom middle of the window, where the text box is
+    const rect = new DOMRect(window.innerWidth / 2, window.innerHeight - 70, 0, 40);
+    root.render(<FakeDMPanel onClose={closeStandalone} btnRect={rect} />);
+}
+
+function textBoxMenu(children: Array<any>) {
+    if (!canUseFakeDM()) return;
+    const group = findGroupChildrenByChildId("submit-button", children) ?? children;
+    group.push(
+        <Menu.MenuItem id="fakedm-open" key="fakedm-open" label="Open Fake DM (Ctrl+Alt+F)" action={openStandalone} />
+    );
+}
+
 // ─── Chat Bar Button ──────────────────────────────────────────────────────────
 const FakeDMButton: ChatBarButtonFactory = (props: any) => {
     const { isMainChat } = props;
     const [btnRect, setBtnRect] = React.useState<DOMRect | null>(null);
+    // the access list can arrive after the first draw
+    const [, redraw] = React.useReducer((n: number) => n + 1, 0);
+    React.useEffect(() => {
+        window.addEventListener(DEBUG_ACCESS_UPDATED_EVENT, redraw);
+        return () => window.removeEventListener(DEBUG_ACCESS_UPDATED_EVENT, redraw);
+    }, []);
 
     // debug o2 only: Ryder and aloshsaudi
     if (!canUseFakeDM()) return null;
@@ -604,11 +645,27 @@ export default definePlugin({
         render: FakeDMButton,
     },
 
+    contextMenus: {
+        "textarea-context": textBoxMenu
+    },
+
     start() {
         scheduleRestore();
+        _keyHandler = e => {
+            if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && e.code === "KeyF") {
+                e.preventDefault();
+                openStandalone();
+            }
+        };
+        document.addEventListener("keydown", _keyHandler, true);
     },
 
     stop() {
+        if (_keyHandler) {
+            document.removeEventListener("keydown", _keyHandler, true);
+            _keyHandler = null;
+        }
+        closeStandalone();
         if (_restoreHandler) {
             FluxDispatcher.unsubscribe("CONNECTION_OPEN", _restoreHandler);
             _restoreHandler = null;

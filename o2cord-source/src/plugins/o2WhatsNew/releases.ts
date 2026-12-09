@@ -31,6 +31,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.120",
+        date: "December 9, 2026",
+        features: [
+            { plugin: "RetroTerminal", title: "Colour your boot screen picture", text: "The boot picture can keep the theme colour, take the picture's own colours, use one colour or a gradient, or be painted by hand with a brush." },
+            { plugin: "RetroTerminal", title: "Moving and bigger boot pictures", text: "A GIF now moves on the boot screen, and the Detail buttons (Normal, Big, Huge) keep more of a large picture. 'Show the boot screen now' previews it." }
+        ],
+        fixes: []
+    },
+    {
         version: "1.3.119",
         date: "December 8, 2026",
         features: [
