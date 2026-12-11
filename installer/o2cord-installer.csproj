@@ -1,15 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net6.0-windows</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=installer</PathMap>
     <AssemblyName>o2cord-Installer</AssemblyName>
     <RootNamespace>O2cordInstaller</RootNamespace>
-    <Version>1.3.2</Version>
-    <FileVersion>1.3.2.0</FileVersion>
-    <AssemblyVersion>1.3.2.0</AssemblyVersion>
+    <Version>1.4.0</Version>
+    <FileVersion>1.4.0.0</FileVersion>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
     <Company>o2cord</Company>
     <Product>o2cord Installer</Product>
     <Description>Installs or repairs o2cord for Discord Stable, PTB, and Canary.</Description>
@@ -24,7 +28,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="out*\**;ready\**" />
     <EmbeddedResource Include="payload\dist.zip" LogicalName="dist.zip" />
+    <EmbeddedResource Include="payload\phoenix.zip" LogicalName="phoenix.zip" Condition="Exists('payload\phoenix.zip')" />
+    <EmbeddedResource Include="..\update-package\public\manifest.json" LogicalName="manifest.json" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Net.Http" />
     <EmbeddedResource Include="assets\o2-logo.png" LogicalName="o2-logo.png" />
     <EmbeddedResource Include="assets\o2-logo.ico" LogicalName="o2-logo.ico" />
   </ItemGroup>

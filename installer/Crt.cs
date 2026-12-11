@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
@@ -9,6 +10,10 @@ using System.Windows.Forms;
 // their badge/title. Everything here is custom-painted GDI+.
 static class Crt
 {
+    public static readonly Random Dice = new();
+    public static float Clamp(float v, float min, float max) => Math.Max(min, Math.Min(max, v));
+    public static int Clamp(int v, int min, int max) => Math.Max(min, Math.Min(max, v));
+
     public static readonly Color Phosphor = Color.FromArgb(232, 232, 232);
     public static readonly Color Hot = Color.FromArgb(255, 255, 255);
     public static readonly Color Screen = Color.FromArgb(6, 6, 6);
@@ -31,7 +36,7 @@ static class Crt
 
     public static Color Blend(Color a, Color b, float t)
     {
-        t = Math.Clamp(t, 0f, 1f);
+        t = Crt.Clamp(t, 0f, 1f);
         int L(int x, int y) => (int)Math.Round(x + (y - x) * t);
         return Color.FromArgb(255, L(a.R, b.R), L(a.G, b.G), L(a.B, b.B));
     }
@@ -53,7 +58,7 @@ static class Crt
 
     private static System.Windows.Forms.Timer? timer;
     private static event Action? TickHandlers;
-    public static long Now => Environment.TickCount64;
+    public static long Now => (Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency);
 
     public static void Subscribe(Action handler)
     {
@@ -90,7 +95,7 @@ static class Crt
         path.AddEllipse(area);
         using var brush = new PathGradientBrush(path)
         {
-            CenterColor = Color.FromArgb((int)(255 * Math.Clamp(strength, 0f, 1f) * 0.16f), Phosphor),
+            CenterColor = Color.FromArgb((int)(255 * Crt.Clamp(strength, 0f, 1f) * 0.16f), Phosphor),
             SurroundColors = new[] { Color.FromArgb(0, Phosphor) }
         };
         g.FillEllipse(brush, area);
@@ -186,7 +191,7 @@ sealed class CrtLogo : Control
         if (now > nextFlicker)
         {
             flickerUntil = now + 70;
-            nextFlicker = now + 4000 + Random.Shared.Next(5000);
+            nextFlicker = now + 4000 + Crt.Dice.Next(5000);
         }
         if (IsHandleCreated && Visible) Invalidate();
     }
@@ -204,7 +209,7 @@ sealed class CrtLogo : Control
         // O2 block logo, one row every 70ms.
         using var logoFont = Crt.Mono(Math.Max(7f, Height / 6.6f * 0.72f));
         var rowH = Height / 6f;
-        var rows = (int)Math.Clamp(t / 70, 0, Logo.Length);
+        var rows = (int)Crt.Clamp(t / 70, 0, Logo.Length);
         using var fmt = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap };
         var logoColor = Crt.Blend(Crt.Screen, Crt.Hot, 0.95f * flicker);
         for (var i = 0; i < rows; i++)
@@ -217,8 +222,8 @@ sealed class CrtLogo : Control
         var typed = (int)Math.Max(0, (t - Logo.Length * 70 - 120) / 25);
         using var titleFont = Crt.Mono(19, true);
         using var subFont = Crt.Mono(9.5f);
-        var title = Title[..Math.Min(Title.Length, typed)];
-        var sub = Subtitle[..Math.Clamp(typed - Title.Length, 0, Subtitle.Length)];
+        var title = Title.Substring(0, Math.Min(Title.Length, typed));
+        var sub = Subtitle.Substring(0, Crt.Clamp(typed - Title.Length, 0, Subtitle.Length));
 
         var titleRect = new RectangleF(textLeft, Height * 0.18f, Width - textLeft, Height * 0.4f);
         var subRect = new RectangleF(textLeft + 2, Height * 0.58f, Width - textLeft, Height * 0.3f);
@@ -388,7 +393,7 @@ sealed class TerminalView : Control
                 rows.Add((text.Substring(i, Math.Min(cols, text.Length - i)), color, i == 0, alert));
         }
         foreach (var (text, alert) in lines) AddWrapped(text, alert);
-        var typingNow = typing.Length > 0 ? typing[..typedChars] : null;
+        var typingNow = typing.Length > 0 ? typing.Substring(0, typedChars) : null;
         if (typingNow is not null) AddWrapped(typingNow, typingAlert);
 
         var visible = Math.Max(1, (int)((Height - 12) / lineH) - 1);
@@ -540,7 +545,7 @@ sealed class CrtDialog : Form
 
         // Message types out, then the cursor blinks after it.
         var shown = (int)Math.Min(message.Length, (Crt.Now - start) / 12);
-        var body = message[..shown];
+        var body = message.Substring(0, shown);
         var bodyRect = new RectangleF(30, 62, screen.Width - 40, ok.Top - 70);
         Crt.GlowText(g, body, Font, bodyRect, alert ? Crt.Blend(Crt.Screen, Crt.Alert, 0.8f) : Crt.Text, new StringFormat(), 0.7f);
         if (shown < message.Length || (Crt.Now / 530) % 2 == 0)

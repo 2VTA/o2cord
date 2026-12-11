@@ -5,9 +5,16 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-var commandLineArgs = Environment.GetCommandLineArgs().Skip(1).ToArray();
-ApplicationConfiguration.Initialize();
-Application.Run(new InstallerForm(commandLineArgs));
+static class Start
+{
+    [STAThread]
+    static void Main(string[] commandLineArgs)
+    {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.Run(new InstallerForm(commandLineArgs));
+    }
+}
 
 record DiscordVariant(string DisplayName, string FolderName, string ProcessName);
 
@@ -20,7 +27,7 @@ record InstallTarget(
     bool IsPatched
 );
 
-sealed class InstallerForm : Form
+sealed partial class InstallerForm : Form
 {
     private readonly string distDir = Path.Combine(LocalAppData(), "o2cord", "dist");
     private readonly string logPath = Path.Combine(LocalAppData(), "o2cord", "installer.log");
@@ -59,6 +66,10 @@ sealed class InstallerForm : Form
         Height = 860;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(1020, 780);
+        // A small laptop screen gets a window that fits it.
+        var screen = Screen.PrimaryScreen.WorkingArea.Size;
+        MinimumSize = new Size(Math.Min(MinimumSize.Width, screen.Width), Math.Min(MinimumSize.Height, screen.Height));
+        Size = new Size(Math.Min(Width, screen.Width), Math.Min(Height, screen.Height));
         BackColor = Crt.Bezel;
         ForeColor = Crt.Text;
         Font = Crt.Mono(10);
@@ -77,8 +88,8 @@ sealed class InstallerForm : Form
         // Header stays a fixed height; the body (targets/actions) and the log
         // split the rest proportionally.
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 128));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 66));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
         Controls.Add(root);
 
         var headerCard = new RoundedPanel
@@ -185,6 +196,7 @@ sealed class InstallerForm : Form
         targetList.Dock = DockStyle.Fill;
         targetList.ColumnCount = 1;
         targetList.AutoScroll = true;
+        targetList.HandleCreated += (_, _) => Net48.DarkScroll(targetList);
         targetList.BackColor = Crt.Screen;
         targetList.Padding = new Padding(0, 2, 0, 0);
         targetList.Margin = new Padding(0);
@@ -210,13 +222,21 @@ sealed class InstallerForm : Form
         customLocation.AutoSize = false;
         customLocation.Height = 24;
         customLocation.Enabled = false;
-        customLocation.PlaceholderText = "custom app or resources path...";
         customLocation.Margin = new Padding(0);
         customLocation.BackColor = Crt.Screen;
         customLocation.ForeColor = Crt.Hot;
         customLocation.Font = Crt.Mono(9.5f);
         customLocation.BorderStyle = BorderStyle.None;
+        var customHint = new Label { Text = "custom app or resources path...", Dock = DockStyle.Fill, ForeColor = Crt.Faint, BackColor = Crt.Screen, Font = customLocation.Font, Cursor = Cursors.IBeam };
+        void ShowHint() => customHint.Visible = customLocation.TextLength == 0 && !customLocation.Focused;
+        customHint.Click += (_, _) => { if (customButton is not null) SelectTargetButton(customButton); customLocation.Focus(); };
+        customLocation.TextChanged += (_, _) => ShowHint();
+        customLocation.GotFocus += (_, _) => ShowHint();
+        customLocation.LostFocus += (_, _) => ShowHint();
+        customFrame.Controls.Add(customHint);
         customFrame.Controls.Add(customLocation);
+        customHint.BringToFront();
+        customLocation.Dock = DockStyle.Fill;
         targetArea.Controls.Add(customFrame, 0, 2);
         targetCard.Controls.Add(targetArea);
         body.Controls.Add(targetCard, 0, 0);
@@ -244,8 +264,8 @@ sealed class InstallerForm : Form
         string Row(string key, string value) => key.PadRight(18, '.') + " " + value;
         var versions = MakeText(
             Row("INSTALLER", $"v{AppVersion} " + (IsDebugBuild() ? "DEBUG" : "PUBLIC")) + Environment.NewLine +
-            Row("PAYLOAD", "o2cord (bundled)") + Environment.NewLine +
-            Row("SUPPORTED", "stable / ptb / canary") + Environment.NewLine +
+            Row("O2CORD", IsDebugBuild() ? "this build" : $"newest from GitHub (bundled: {BundledVersion})") + Environment.NewLine +
+            Row("SUPPORTED", "stable / ptb / canary" + (HasPhoenix ? " / phoenix" : "")) + Environment.NewLine +
             Row("INSTALL DIR", distDir),
             560
         );
@@ -265,7 +285,7 @@ sealed class InstallerForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 4,
+            RowCount = 5,
             BackColor = Crt.Screen,
         };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -275,7 +295,8 @@ sealed class InstallerForm : Form
         actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        actions.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         updateButton.Text = "Update o2cord";
         installButton.Text = "Install";
@@ -376,7 +397,9 @@ sealed class InstallerForm : Form
 
     private static string LocalAppData()
     {
-        return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        // The loader inside Discord looks in %LOCALAPPDATA% too, so both always mean the same folder.
+        var local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        return string.IsNullOrEmpty(local) ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : local!;
     }
 
     private void RefreshTargets()
@@ -392,6 +415,7 @@ sealed class InstallerForm : Form
             .OrderByDescending(entry => entry.Target is not null)
             .ThenBy(entry => entry.Variant.DisplayName == "Stable" ? 0 : entry.Variant.DisplayName == "Canary" ? 1 : 2)
             .ToList();
+        if (HasPhoenix) detectedTargets.Insert(detectedTargets.TakeWhile(entry => entry.Target is not null).Count(), new { Variant = Phoenix, Target = FindPhoenix() });
 
         void AddRow(Button button, InstallTarget? target)
         {
@@ -418,6 +442,9 @@ sealed class InstallerForm : Form
         customButton = MakeTargetButton("Custom", "manual", true, false);
         customButton.Click += (_, _) => SelectTargetButton(customButton);
         AddRow(customButton, null);
+        // An empty last row takes the space left over, so every button keeps its height.
+        targetList.RowCount++;
+        targetList.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         if (selectedTargetButton is null)
             SelectTargetButton(customButton);
@@ -525,21 +552,18 @@ sealed class InstallerForm : Form
         return selectedTarget ?? throw new InvalidOperationException("Selected Discord version was not found.");
     }
 
-    private void RunSelected(string action)
+    // The work runs beside the window, which stays alive and keeps showing what is happening.
+    private async void RunSelected(string action)
     {
         try
         {
             ToggleButtons(false);
             var target = GetSelectedTarget();
-
-            if (action == "uninstall")
-                Uninstall(target);
-            else
+            await Task.Run(() =>
             {
-                if (action == "update")
-                    Log("Updating bundled o2cord and refreshing the selected Discord install...");
-                Install(target, action == "repair" || action == "update");
-            }
+                if (action == "uninstall") Uninstall(target);
+                else Install(target, action == "repair" || action == "update");
+            });
 
             RefreshTargets();
             var doneText = action switch
@@ -572,7 +596,7 @@ sealed class InstallerForm : Form
         }
     }
 
-    private void RunCommandLine(string[] args)
+    private async void RunCommandLine(string[] args)
     {
         try
         {
@@ -586,23 +610,26 @@ sealed class InstallerForm : Form
                     : "repair";
             var targetName = args
                 .FirstOrDefault(arg => arg.StartsWith("--target=", StringComparison.OrdinalIgnoreCase))?
-                .Split('=', 2)[1];
+                .Split(new[] { '=' }, 2)[1];
 
             if (string.IsNullOrWhiteSpace(targetName))
-                throw new InvalidOperationException("Command-line mode requires --target=stable, --target=ptb, or --target=canary.");
+                throw new InvalidOperationException("Command-line mode requires --target=stable, --target=ptb, --target=canary, or --target=phoenix.");
 
-            var variant = variants.FirstOrDefault(item =>
+            var variant = variants.Concat(HasPhoenix ? new[] { Phoenix } : Array.Empty<DiscordVariant>()).FirstOrDefault(item =>
                 item.DisplayName.Equals(targetName, StringComparison.OrdinalIgnoreCase)
                 || item.FolderName.Equals(targetName, StringComparison.OrdinalIgnoreCase)
                 || item.ProcessName.Equals(targetName, StringComparison.OrdinalIgnoreCase));
             if (variant is null)
                 throw new InvalidOperationException("Unknown Discord target: " + targetName);
 
-            var target = FindTarget(variant)
+            var target = (variant == Phoenix ? FindPhoenix() : FindTarget(variant))
                 ?? throw new InvalidOperationException($"Discord {variant.DisplayName} was not found or is incomplete.");
 
-            if (action == "uninstall") Uninstall(target);
-            else Install(target, action == "repair" || action == "update");
+            await Task.Run(() =>
+            {
+                if (action == "uninstall") Uninstall(target);
+                else Install(target, action == "repair" || action == "update");
+            });
 
             Log($"Command-line {action} completed successfully.");
             Environment.ExitCode = 0;
@@ -620,11 +647,15 @@ sealed class InstallerForm : Form
 
     private void Install(InstallTarget target, bool repair)
     {
+        if (target.Variant == Phoenix) { InstallPhoenix(target); return; }
         Log($"{(repair ? "Repairing" : "Installing")} {target.Variant.DisplayName}...");
         Log($"Target app: {target.LatestApp}");
+        // Downloaded first, so Discord is closed for as short as possible.
+        var newest = DownloadLatest(out var version);
         CloseDiscord(target);
 
-        ExtractDist(distDir);
+        ExtractDist(distDir, newest);
+        Log($"o2cord {version} is in place.");
 
         var appAsar = Path.Combine(target.Resources, "app.asar");
         var backup = Path.Combine(target.Resources, "_app.asar");
@@ -667,6 +698,7 @@ sealed class InstallerForm : Form
 
     private void Uninstall(InstallTarget target)
     {
+        if (target.Variant == Phoenix) { UninstallPhoenix(target); return; }
         Log($"Uninstalling from {target.Variant.DisplayName}...");
         CloseDiscord(target);
 
@@ -690,9 +722,9 @@ sealed class InstallerForm : Form
     // Files are written over the existing dist folder one by one instead of moving the folder away and
     // putting a new one in its place. A Discord that is running (or starting) while the installer works
     // always finds a complete dist, and a locked file (koffi.node of a running Discord) can't fail the install.
-    private void ExtractDist(string targetDistDir)
+    private void ExtractDist(string targetDistDir, Dictionary<string, byte[]>? newest)
     {
-        Log("Extracting bundled o2cord files...");
+        Log("Writing the o2cord files...");
         var parent = Path.GetDirectoryName(targetDistDir)!;
         Directory.CreateDirectory(parent);
         Directory.CreateDirectory(targetDistDir);
@@ -717,8 +749,9 @@ sealed class InstallerForm : Form
             var temp = destination + ".o2new";
             try
             {
-                entry.ExtractToFile(temp, true);
-                File.Move(temp, destination, true);
+                if (newest is null || !newest.TryGetValue(entry.FullName, out var fresh)) entry.ExtractToFile(temp, true);
+                else File.WriteAllBytes(temp, fresh);
+                Net48.MoveOver(temp, destination);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -770,10 +803,10 @@ sealed class InstallerForm : Form
 
         try
         {
-            Span<byte> header = stackalloc byte[17];
+            var header = new byte[17];
             using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            if (stream.Read(header) != header.Length) return false;
-            return BitConverter.ToUInt32(header[..4]) == 4 && header[16] == (byte)'{';
+            if (stream.Read(header, 0, header.Length) != header.Length) return false;
+            return BitConverter.ToUInt32(header, 0) == 4 && header[16] == (byte)'{';
         }
         catch
         {
@@ -852,7 +885,6 @@ sealed class InstallerForm : Form
             {
                 last = ex;
                 Log($"{label} is busy, waiting...");
-                Application.DoEvents();
                 Thread.Sleep(1000);
             }
         }
@@ -865,13 +897,23 @@ sealed class InstallerForm : Form
     // Discord branches (e.g. Stable while patching Canary) are left untouched.
     private void CloseDiscord(InstallTarget target)
     {
-        bool IsOwnUpdateProcess(Process process)
+        static string? PathOf(Process process)
         {
-            string? path = null;
-            try { path = process.MainModule?.FileName; }
-            catch { /* access denied on foreign-user or elevated processes */ }
+            try { return process.MainModule?.FileName; }
+            catch { return null; /* access denied on foreign-user or elevated processes */ }
+        }
 
-            return path is not null && path.StartsWith(target.Root, StringComparison.OrdinalIgnoreCase);
+        bool IsOwnUpdateProcess(Process process) =>
+            PathOf(process)?.StartsWith(target.Root, StringComparison.OrdinalIgnoreCase) == true;
+
+        // Phoenix and the classic app are both Discord.exe under the same folder: only the one being installed is closed.
+        bool IsTarget(Process process)
+        {
+            var path = PathOf(process);
+            if (path is null) return target.Variant != Phoenix;
+            if (!path.StartsWith(target.Root, StringComparison.OrdinalIgnoreCase)) return false;
+            var phoenix = path.IndexOf("\\phoenix-", StringComparison.OrdinalIgnoreCase) >= 0;
+            return phoenix == (target.Variant == Phoenix);
         }
 
         for (var pass = 0; pass < 5; pass++)
@@ -880,11 +922,12 @@ sealed class InstallerForm : Form
 
             foreach (var process in Process.GetProcessesByName(target.Variant.ProcessName))
             {
+                if (!IsTarget(process)) { process.Dispose(); continue; }
                 foundAny = true;
                 try
                 {
                     Log($"Closing {target.Variant.ProcessName} (PID {process.Id})...");
-                    process.Kill(true);
+                    process.Kill();
                     process.WaitForExit(5000);
                 }
                 catch (Exception ex)
@@ -909,7 +952,7 @@ sealed class InstallerForm : Form
                 try
                 {
                     Log($"Closing Update (PID {process.Id})...");
-                    process.Kill(true);
+                    process.Kill();
                     process.WaitForExit(5000);
                 }
                 catch (Exception ex)
@@ -923,11 +966,10 @@ sealed class InstallerForm : Form
             }
 
             if (!foundAny) return;
-            Application.DoEvents();
             Thread.Sleep(700);
         }
 
-        if (Process.GetProcessesByName(target.Variant.ProcessName).Length > 0)
+        if (Process.GetProcessesByName(target.Variant.ProcessName).Any(IsTarget))
             throw new InvalidOperationException(
                 $"{target.Variant.DisplayName} is still running and locking its files. Close it from Task Manager, then run Repair again."
             );
@@ -952,7 +994,6 @@ sealed class InstallerForm : Form
             {
                 Thread.Sleep(500);
                 if (Process.GetProcessesByName(target.Variant.ProcessName).Length > 0) return;
-                Application.DoEvents();
             }
         }
 
@@ -980,8 +1021,8 @@ sealed class InstallerForm : Form
 
     private void ToggleButtons(bool enabled)
     {
-        // While an action runs the UI thread is busy, so the log prints lines
-        // straight away instead of typing them out.
+        // While an action runs the log prints lines straight away instead of
+        // typing them out.
         terminal.Instant = !enabled || commandLineMode;
         updateButton.Enabled = enabled;
         installButton.Enabled = enabled;
@@ -995,12 +1036,17 @@ sealed class InstallerForm : Form
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-            File.AppendAllText(logPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+            lock (logPath) File.AppendAllText(logPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
         }
         catch { }
 
-        if (!terminal.IsDisposed)
-            terminal.AppendLine(message);
+        if (InvokeRequired) BeginInvoke(new Action(() => Show(message)));
+        else Show(message);
+
+        void Show(string line)
+        {
+            if (!terminal.IsDisposed) terminal.AppendLine(line);
+        }
     }
 
     private static Label MakeText(string text, int width)
@@ -1307,7 +1353,12 @@ sealed class TargetButton : RoundedButton
             Crt.GlowText(g, dots, smallFont, new RectangleF(dotsStart, 6, tagX - dotsStart, 24), IsSelected ? sub : Crt.Faint, fmt, 0f);
         }
 
-        var hint = TargetName.Equals("Custom", StringComparison.OrdinalIgnoreCase) ? "manual resources folder" : enabled ? "detected install" : "not installed on this pc";
+        var hint = TargetName switch
+        {
+            "Custom" => "manual resources folder",
+            "Phoenix" => enabled ? "discord's new app - beta" : "switch to phoenix in discord first",
+            _ => enabled ? "detected install" : "not installed on this pc",
+        };
         Crt.GlowText(g, "  " + hint, smallFont, new RectangleF(12 + 2, 30, rect.Width - 24, 18), sub, fmt, 0f);
 
         using var clip = Crt.RoundRect(rect, 4);

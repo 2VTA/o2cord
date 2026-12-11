@@ -126,14 +126,7 @@ if (Test-Path -LiteralPath $Zip) {
 }
 Compress-Archive -Path (Join-Path $UpdateFiles "*") -DestinationPath $Zip -Force
 
-if (Test-Path -LiteralPath $Payload) {
-    Remove-Item -LiteralPath $Payload -Force
-}
-Compress-Archive -Path (Join-Path $PublicDist "*") -DestinationPath $Payload -Force
-
-dotnet publish $Installer -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o (Join-Path $Installer "out-public-github")
-Assert-LastCommand "Public installer publish"
-Copy-Item -LiteralPath (Join-Path $Installer "out-public-github\o2cord-Installer.exe") -Destination (Join-Path $Ready "o2cord-Installer-Public.exe") -Force
+& (Join-Path $PSScriptRoot "build-public-installer.ps1")
 
 Write-Host "Built public update $Hash"
 Write-Host "Manifest: $(Join-Path $UpdatePublic "manifest.json")"
