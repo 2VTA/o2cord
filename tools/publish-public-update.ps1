@@ -126,7 +126,10 @@ if (Test-Path -LiteralPath $Zip) {
 }
 Compress-Archive -Path (Join-Path $UpdateFiles "*") -DestinationPath $Zip -Force
 
-& (Join-Path $PSScriptRoot "build-public-installer.ps1")
+# The Phoenix row stays in the exe (phoenix\tools\pack-public.ps1 makes the folder).
+$PhoenixFiles = Join-Path (Split-Path -Parent $Root) "phoenix\dist-public"
+if (Test-Path -LiteralPath $PhoenixFiles) { & (Join-Path $PSScriptRoot "build-public-installer.ps1") -Phoenix $PhoenixFiles }
+else { Write-Warning "No phoenix\dist-public: this exe has no Phoenix in it"; & (Join-Path $PSScriptRoot "build-public-installer.ps1") }
 
 Write-Host "Built public update $Hash"
 Write-Host "Manifest: $(Join-Path $UpdatePublic "manifest.json")"
