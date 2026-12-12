@@ -53,3 +53,4 @@ o2cord-source/src/plugins/ryderCosmetics/
 
 # MarieRequests is Ryder's private Marie window - never upload it
 o2cord-source/src/plugins/marieRequests/
+installer/payload/

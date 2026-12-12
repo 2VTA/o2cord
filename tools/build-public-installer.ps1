@@ -36,8 +36,8 @@ try {
     foreach ($Zip in $Payload, $PhoenixZip) { if (Test-Path -LiteralPath $Zip) { Remove-Item -LiteralPath $Zip -Force } }
     Compress-Archive -Path (Join-Path $Stage "*") -DestinationPath $Payload
     if ($Phoenix) {
-        foreach ($Name in "o2cord-phoenix.exe", "o2cord.dll", "plugins") { if (-not (Test-Path -LiteralPath (Join-Path $Phoenix $Name))) { throw "$Name is missing in $Phoenix" } }
-        Compress-Archive -Path (Join-Path $Phoenix "o2cord-phoenix.exe"), (Join-Path $Phoenix "o2cord.dll"), (Join-Path $Phoenix "plugins") -DestinationPath $PhoenixZip
+        foreach ($Name in "o2cord-phoenix.exe", "o2cord.dll", "README.txt", "LICENSE.txt", "plugins") { if (-not (Test-Path -LiteralPath (Join-Path $Phoenix $Name))) { throw "$Name is missing in $Phoenix" } }
+        Compress-Archive -Path (Join-Path $Phoenix "o2cord-phoenix.exe"), (Join-Path $Phoenix "o2cord.dll"), (Join-Path $Phoenix "README.txt"), (Join-Path $Phoenix "LICENSE.txt"), (Join-Path $Phoenix "plugins") -DestinationPath $PhoenixZip
     }
 } finally {
     if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
