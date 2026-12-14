@@ -22,6 +22,7 @@
 
 import { isPluginEnabled, plugins, stopPlugin } from "@api/PluginManager";
 import { definePluginSettings, Settings, SettingsStore } from "@api/Settings";
+import { userStyleRootNode } from "@api/Styles";
 import { Devs } from "@utils/constants";
 import { localStorage } from "@utils/localStorage";
 import { syncOwnerThemeClass } from "@utils/o2OwnerTheme";
@@ -147,11 +148,22 @@ function getGrade(): Grade | null {
  * Every colour variable Discord defines, resolved once to rgba (a probe
  * element + a 1x1 canvas, which also understands Discord's oklab() and
  * color-mix() values). Same idea as RetroTerminal's "ui" mode: ~2,300
- * variables, ~250 ms once - so it runs when the browser is idle, not while
- * Discord is still starting.
+ * variables, and the whole page stops for it: ~300 ms, but seconds on a slow
+ * PC. So what was read is kept, and only read again when Discord or the
+ * theme has changed, while the browser is idle.
  */
 const VAR_SKIP = /^--(o2|vc-|profile|custom|user-profile|status|font|elevation|space|radius)/;
 let harvested: [name: string, r: number, g: number, b: number, a: number][] = [];
+
+// What the colours were read from: Discord's build, its theme and the person's own themes / QuickCSS.
+let harvestedFrom = "";
+function colorSource() {
+    const theme = [...document.documentElement.classList].filter(c => /^theme-(?!active)/.test(c)).sort().join(" ");
+    const css = userStyleRootNode.textContent ?? "";
+    let hash = 0;
+    for (let i = 0; i < css.length; i++) hash = (hash * 31 + css.charCodeAt(i)) | 0;
+    return `${window.GLOBAL_ENV?.SENTRY_TAGS?.buildId}|${theme}|${css.length}|${hash}`;
+}
 
 function harvestColorVars() {
     const names = new Set<string>();
@@ -173,9 +185,13 @@ function harvestColorVars() {
     const host = document.createElement("div");
     host.className = [...themed.classList].filter(c => c.startsWith("theme-")).join(" ");
     host.style.cssText = "position:absolute;left:-9999px;top:0;color:rgb(1, 2, 3)";
-    const probe = document.createElement("span");
-    host.appendChild(probe);
-    document.body.appendChild(host);
+    // One element per variable, so the browser works them all out in one pass instead of 2,300.
+    const probes = [...names].filter(name => !VAR_SKIP.test(name)).map(name => {
+        const probe = document.createElement("i");
+        probe.style.color = `var(${name})`;
+        host.appendChild(probe);
+        return [name, probe] as const;
+    });
 
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
@@ -183,21 +199,25 @@ function harvestColorVars() {
 
     const ownSheet = varsStyle?.sheet;
     if (ownSheet) ownSheet.disabled = true;
-
-    const out: typeof harvested = [];
-    for (const name of names) {
-        if (VAR_SKIP.test(name)) continue;
-        probe.style.color = `var(${name})`;
-        const { color } = getComputedStyle(probe);
-        if (!color || color === "rgb(1, 2, 3)") continue; // not a colour
-        ctx.clearRect(0, 0, 1, 1);
-        ctx.fillStyle = color;
-        ctx.fillRect(0, 0, 1, 1);
-        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-        out.push([name, r, g, b, a / 255]);
-    }
+    document.body.appendChild(host);
+    const colors = probes.map(([name, probe]) => [name, getComputedStyle(probe).color] as const);
     host.remove();
     if (ownSheet) ownSheet.disabled = false;
+
+    const out: typeof harvested = [];
+    const read = new Map<string, [number, number, number, number]>();
+    for (const [name, color] of colors) {
+        if (!color || color === "rgb(1, 2, 3)") continue; // not a colour
+        let rgba = read.get(color);
+        if (!rgba) {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+            read.set(color, rgba = [r, g, b, a / 255]);
+        }
+        out.push([name, ...rgba]);
+    }
     harvested = out;
 }
 
@@ -288,8 +308,9 @@ ${bleed > 0 ? `#app-mount {
    and tip hidden; Discord's own "trouble connecting?" links stay. The PLAY
    and the date are only drawn here, on the empty loading screen, so they
    never sit over Discord's boxes - and nothing waits on this screen, it goes
-   the moment Discord is ready. */
-${LOADER} {
+   the moment Discord is ready. Left out once Discord has loaded: a rule that
+   looks inside elements costs something on every change of the page. */
+${appReady ? "" : `${LOADER} {
     background: radial-gradient(ellipse at 50% 45%, #1730d0 0%, ${VCR_BLUE} 60%, #06107a 100%) !important;
 }
 
@@ -318,7 +339,7 @@ ${LOADER}::after {
     content: "${vcrDate()}";
     bottom: 36px;
     font-size: 34px;
-}
+}`}
 
 /* The background picture: behind all of Discord (z-index -1 under the page),
    showing through the see-through panels only. Darkened towards the tape's
@@ -628,41 +649,45 @@ function unwatchFx() {
     fxTimer = undefined;
 }
 
-// The graded colours from last time, so Discord comes up in tape colours right
-// away instead of flashing its own colours until the idle re-read below.
+// The colours read last time, so Discord comes up in tape colours right away
+// instead of flashing its own - and doesn't have to be read every time.
 const VARS_CACHE_KEY = "o2cord-vhs-vars";
 
-function readCachedVars() {
+function loadColors() {
+    harvested = [];
+    harvestedFrom = "";
     try {
-        const cached = JSON.parse(localStorage.getItem(VARS_CACHE_KEY) ?? "null");
-        return cached?.grade === settings.store.grade && cached.see === hasBackground() && typeof cached.css === "string" ? cached.css as string : "";
-    } catch {
-        return "";
-    }
+        const { from, vars } = JSON.parse(localStorage.getItem(VARS_CACHE_KEY) ?? "{}");
+        if (typeof from === "string" && Array.isArray(vars)) [harvestedFrom, harvested] = [from, vars];
+    } catch { /* read again */ }
+}
+
+// Writing these again, even unchanged, makes the browser work out the whole page's styles again.
+function setCss(el: HTMLStyleElement, css: string) {
+    if (el.textContent !== css) el.textContent = css;
 }
 
 function update() {
     if (!style || !varsStyle) return;
-    style.textContent = buildCss();
-    const vars = buildVarsCss();
-    if (harvested.length) {
-        varsStyle.textContent = vars;
-        try { localStorage.setItem(VARS_CACHE_KEY, JSON.stringify({ grade: settings.store.grade, see: hasBackground(), css: vars })); } catch { /* cache is optional */ }
-    } else {
-        varsStyle.textContent = getGrade() || hasBackground() ? readCachedVars() : "";
-    }
+    setCss(style, buildCss());
+    setCss(varsStyle, buildVarsCss());
     refreshFxState();
 }
 
-// Reading the colours takes ~250 ms, so it waits for an idle moment instead of
-// holding up Discord's first frames.
 let idleHandle: number | undefined;
+let settled = false; // Discord's later stylesheets and the person's themes are in
 function regradeWhenIdle() {
     if (idleHandle != null || !active) return;
     idleHandle = requestIdleCallback(() => {
         idleHandle = undefined;
         if (!active || (!getGrade() && !hasBackground())) return;
+        // before everything is in, last time's colours are the better ones
+        if (harvested.length && (!settled || harvestedFrom === colorSource())) return;
         harvestColorVars();
+        if (settled) {
+            harvestedFrom = colorSource();
+            try { localStorage.setItem(VARS_CACHE_KEY, JSON.stringify({ from: harvestedFrom, vars: harvested })); } catch { /* optional */ }
+        }
         update();
     }, { timeout: 1500 });
 }
@@ -685,7 +710,7 @@ function activate() {
     varsStyle = document.createElement("style");
     varsStyle.id = "o2-vhs-vars";
     document.head.append(style, varsStyle);
-    harvested = [];
+    loadColors();
     update();
     addLayers();
     watchFx();
@@ -693,8 +718,8 @@ function activate() {
     pushSplashCss();
     void loadBackground();
     SettingsStore.addPrefixChangeListener(SETTINGS_PREFIX, onSettingsChange);
-    // Discord adds some stylesheets a little after startup - read the colours once more then
-    regradeTimer = setTimeout(regradeWhenIdle, 8000);
+    // Discord adds some stylesheets a little after startup
+    regradeTimer = setTimeout(() => { settled = true; regradeWhenIdle(); }, 8000);
     // The owner glass theme switches itself off while this is on. Deferred:
     // the plugin manager flips `enabled` only after start()/stop() return.
     setTimeout(syncOwnerThemeClass, 0);
@@ -715,6 +740,7 @@ function deactivate() {
     varsStyle?.remove();
     style = varsStyle = null;
     harvested = [];
+    settled = false;
     document.getElementById("o2-vhs-fx")?.remove();
     stopBackgroundWatch?.();
     stopBackgroundWatch = undefined;

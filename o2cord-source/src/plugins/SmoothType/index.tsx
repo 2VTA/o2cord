@@ -147,14 +147,28 @@ function applyCaretPosition() {
 
 let observer: MutationObserver | null = null;
 
+let frame = 0;
+
+// Measuring the caret makes the browser lay the page out at once, so: once per frame however much changed, and only
+// while a text box is in use or the caret is still on screen.
+function applyNextFrame() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (document.activeElement?.closest("[data-slate-editor]") || getCaret().style.display !== "none") applyCaretPosition();
+    });
+}
+
 function startObserver() {
-    observer = new MutationObserver(() => applyCaretPosition());
+    observer = new MutationObserver(applyNextFrame);
     observer.observe(document.body, { childList: true, subtree: true });
 }
 
 function stopObserver() {
     observer?.disconnect();
     observer = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
 }
 
 const handlers = {
