@@ -1,14 +1,16 @@
 using System.Diagnostics;
 using System.IO.Compression;
 
-// o2cord for Phoenix, Discord's new app. Nothing of Discord's is changed: o2cord gets its own folder and its own
-// shortcut, and starting Discord the normal way stays plain Discord.
+// o2cord for Phoenix, Discord's new app. Nothing of Discord's own files is changed: o2cord gets its own folder and its own
+// shortcut. While it runs, o2cord also points Discord's shortcuts and its "open with Windows" entry at OpenDiscord (see
+// start_points.rs in the Phoenix source), so Discord always opens with it. Uninstalling points them back.
 sealed partial class InstallerForm
 {
     private static readonly DiscordVariant Phoenix = new("Phoenix", "Discord", "Discord");
     private static readonly bool HasPhoenix = typeof(InstallerForm).Assembly.GetManifestResourceNames().Contains("phoenix.zip");
     private static string PhoenixDir => Path.Combine(LocalAppData(), "o2cord", "phoenix");
     private static string PhoenixStarter => Path.Combine(PhoenixDir, "o2cord-phoenix.exe");
+    private static string OpenDiscord => Path.Combine(LocalAppData(), "o2cord", "open-discord.exe");
     private static string PhoenixPlugins => Path.Combine(LocalAppData(), "Discord", "phoenix", "o2cord", "plugins");
 
     private static IEnumerable<string> PhoenixShortcuts => new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs }
@@ -53,7 +55,7 @@ sealed partial class InstallerForm
         }
         Log("Starting Phoenix with o2cord...");
         Process.Start(new ProcessStartInfo { FileName = PhoenixStarter, Arguments = "--channel stable", WorkingDirectory = PhoenixDir, UseShellExecute = false });
-        Log("Phoenix installed. Open it with the \"o2cord Phoenix\" shortcut.");
+        Log("Phoenix installed. From now on Discord's own icon opens it with o2cord.");
     }
 
     private void UninstallPhoenix(InstallTarget target)
@@ -61,9 +63,37 @@ sealed partial class InstallerForm
         Log("Removing o2cord from Phoenix...");
         CloseDiscord(target);
         foreach (var shortcut in PhoenixShortcuts) File.Delete(shortcut);
+        // Should this fail, open-discord.exe stays, which opens plain Discord once o2cord is gone.
+        try { RestoreDiscordStart(); }
+        catch (Exception ex) { Log($"Discord's shortcuts were left as they are: {ex.Message}"); }
         Retry(() => DeleteDirectory(PhoenixDir), "Removing the o2cord files");
         Log("Phoenix is plain Discord again. Your plugin settings are kept.");
         Process.Start(new ProcessStartInfo { FileName = target.Executable, WorkingDirectory = target.LatestApp, UseShellExecute = false });
+    }
+
+    private static void RestoreDiscordStart()
+    {
+        var channels = new[] { ("stable", "Discord"), ("ptb", "DiscordPTB"), ("canary", "DiscordCanary") };
+        var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+        var pinned = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows Script Host is off"))!;
+        foreach (var file in new[] { programs, Path.Combine(programs, "Discord Inc"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), pinned }
+            .Where(Directory.Exists).SelectMany(dir => Directory.GetFiles(dir, "*.lnk")))
+        {
+            var shortcut = shell.CreateShortcut(file);
+            if (!string.Equals((string)shortcut.TargetPath, OpenDiscord, StringComparison.OrdinalIgnoreCase)) continue;
+            var name = channels.FirstOrDefault(one => ((string)shortcut.Arguments).EndsWith(one.Item1, StringComparison.Ordinal)).Item2 ?? "Discord";
+            shortcut.TargetPath = Path.Combine(LocalAppData(), name, name + ".exe");
+            shortcut.Arguments = $"--processStart {name}.exe";
+            shortcut.Save();
+        }
+        using (var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+        {
+            foreach (var (_, name) in channels)
+                if (run?.GetValue(name) is string line && line.IndexOf(OpenDiscord, StringComparison.OrdinalIgnoreCase) >= 0)
+                    run.SetValue(name, $"\"{Path.Combine(LocalAppData(), name, name + ".exe")}\" --processStart {name}.exe --process-start-args \"--start-inactive\"");
+        }
+        File.Delete(OpenDiscord);
     }
 
     private static void MakeShortcut(string path, string program)

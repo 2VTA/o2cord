@@ -11,9 +11,9 @@
     <PathMap>$(MSBuildProjectDirectory)=installer</PathMap>
     <AssemblyName>o2cord-Installer</AssemblyName>
     <RootNamespace>O2cordInstaller</RootNamespace>
-    <Version>1.4.0</Version>
-    <FileVersion>1.4.0.0</FileVersion>
-    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <Version>1.4.1</Version>
+    <FileVersion>1.4.1.0</FileVersion>
+    <AssemblyVersion>1.4.1.0</AssemblyVersion>
     <Company>o2cord</Company>
     <Product>o2cord Installer</Product>
     <Description>Installs or repairs o2cord for Discord Stable, PTB, and Canary.</Description>
