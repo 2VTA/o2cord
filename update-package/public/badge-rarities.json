@@ -23,6 +23,12 @@
             "name": "First Linux User",
             "color": "#ffffff",
             "icon": "https://raw.githubusercontent.com/2VTA/o2cord/main/update-package/public/assets/rarities/first-linux-user.jpg"
+        },
+        {
+            "id": "phoenix",
+            "name": "Phoenix",
+            "color": "#ff3236",
+            "icon": "https://raw.githubusercontent.com/2VTA/o2cord/main/update-package/public/assets/rarities/phoenix.png"
         }
     ]
 }

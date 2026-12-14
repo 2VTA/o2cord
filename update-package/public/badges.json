@@ -200,6 +200,15 @@
             "size": 23,
             "enabled": true,
             "rarity": "mythic"
+        },
+        {
+            "id": "badge-first-phoenix-user",
+            "userId": "1542531988727140477",
+            "name": "First Phoenix User",
+            "image": "https://raw.githubusercontent.com/2VTA/o2cord/main/update-package/public/assets/badges/badge-first-phoenix-user.gif",
+            "size": 23,
+            "enabled": true,
+            "rarity": "phoenix"
         }
     ]
 }
