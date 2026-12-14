@@ -22,7 +22,7 @@ import {
 } from "./engine";
 import { openVoiceModal } from "./VoiceModal";
 import { ytStop } from "./youtube";
-import { getVoice, VOICES } from "./voices";
+import { getVoice, myVoices } from "./voices";
 
 function VoiceIcon({ width = 20, height = 20, className }: { width?: number; height?: number; className?: string; }) {
     return (
@@ -47,13 +47,13 @@ function VoiceMenu() {
                 action={() => void setOn(!on)}
             />
             <Menu.MenuSeparator />
-            {VOICES.map(v => (
+            {myVoices().map(v => (
                 <Menu.MenuRadioItem
                     key={v.id}
                     id={`o2-voice-${v.id}`}
                     group="o2-voice"
                     label={`${v.emoji}  ${v.name}`}
-                    checked={voice === v.id}
+                    checked={getVoice(voice) === v}
                     action={() => { settings.store.voice = v.id; applyVoice(); }}
                 />
             ))}
@@ -132,6 +132,7 @@ export default definePlugin({
     flux: {
         VOICE_CHANNEL_SELECT() { void reconcile(); },
         RTC_CONNECTION_STATE() { void reconcile(); },
+        CONNECTION_OPEN() { if (settings.store.voice === "loud") applyVoice(); }, // another account may be in front: LOUD isn't for everyone
         AUDIO_SET_INPUT_DEVICE({ id }: { id: string; }) {
             // you picked another mic in Discord's own settings - O2 Voice steps aside
             if (settings.store.on && id && id !== cableInputId()) {

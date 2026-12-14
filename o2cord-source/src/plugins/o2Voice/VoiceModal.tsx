@@ -21,7 +21,7 @@ import {
     applyVoice, applyVolume, cableIsWindowsDefault, getRecordState, hasCable, isRunning, isTesting, listMics, onVoiceChange, reopenMic,
     sendSentence, setOn, settings, setTesting, startSentence, VB_CABLE_URL, VB_CABLE_ZIP
 } from "./engine";
-import { VOICES } from "./voices";
+import { getVoice, myVoices } from "./voices";
 import { canUseYoutube, getYt, onYtChange, ytApplySettings, ytPause, ytPlay, ytStop } from "./youtube";
 
 const clock = (sec: number) => {
@@ -219,13 +219,13 @@ function VoiceModalInner({ transitionState, onClose }: RenderModalProps) {
                 </section>
 
                 <div className="o2-vc-voices" role="radiogroup">
-                    {VOICES.map(v => (
+                    {myVoices().map(v => (
                         <button
                             key={v.id}
                             type="button"
                             role="radio"
-                            aria-checked={s.voice === v.id}
-                            className={classes("o2-vc-voice", s.voice === v.id && "o2-vc-voice-on")}
+                            aria-checked={getVoice(s.voice) === v}
+                            className={classes("o2-vc-voice", getVoice(s.voice) === v && "o2-vc-voice-on")}
                             onClick={() => pickVoice(v.id)}
                         >
                             <span className="o2-vc-emoji">{v.emoji}</span>
@@ -247,7 +247,7 @@ function VoiceModalInner({ transitionState, onClose }: RenderModalProps) {
                     </Card>
                 )}
 
-                {s.voice === "loud" && (
+                {getVoice(s.voice).id === "loud" && (
                     <Card title="LOUD">
                         <div className="o2-vc-grid">
                             <Range label="Boost" value={s.loudBoost} min={1} max={20} unit="x" onChange={v => setCustom("loudBoost", v)} />

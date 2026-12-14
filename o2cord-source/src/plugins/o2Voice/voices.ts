@@ -10,6 +10,8 @@
  * (oscillators, noise).
  */
 
+import { UserStore } from "@webpack/common";
+
 export interface CustomParams {
     pitch: number; // 50-200 (%)
     echo: number; // 0-100
@@ -348,4 +350,10 @@ export const VOICES: Voice[] = [
     }
 ];
 
-export const getVoice = (id: string | undefined) => VOICES.find(v => v.id === id) ?? VOICES[0];
+// LOUD is only for Ryder, Alosh and pyj.: nobody else sees it, and a saved choice of it plays as Normal for them
+const LOUD_FOR = new Set(["719085334989897750", "1542531988727140477", "679448781233848321"]);
+
+/** The voices the account in front may use. */
+export const myVoices = () => LOUD_FOR.has(UserStore.getCurrentUser()?.id) ? VOICES : VOICES.filter(v => v.id !== "loud");
+
+export const getVoice = (id: string | undefined) => myVoices().find(v => v.id === id) ?? VOICES[0];
