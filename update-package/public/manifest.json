@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.120",
-    "hash":  "public-20261209175614",
+    "version":  "1.3.121",
+    "hash":  "public-20261217211446",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.120: retro-boot-colours, chat-tools-shortcut",
+    "message":  "o2cord 1.3.121",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",
