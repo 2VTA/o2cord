@@ -31,6 +31,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.121",
+        date: "December 17, 2026",
+        features: [],
+        fixes: [
+            { plugin: "VHS", text: "Discord no longer stops for a moment every time it starts or reconnects with VHS on." },
+            { plugin: "SmoothType", text: "Lighter while the page is changing." }
+        ]
+    },
+    {
         version: "1.3.120",
         date: "December 9, 2026",
         features: [

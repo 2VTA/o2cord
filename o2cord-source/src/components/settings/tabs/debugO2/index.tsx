@@ -1002,7 +1002,7 @@ function DebugO2Tab() {
     const hiddenOthers = hiddenPlugins.filter(name => !extraRows.some(r => r.entry.name === name));
 
     // a build without one of them (public) just leaves it out
-    const managed = MANAGED_PLUGINS.filter(p => Plugins[p.name] && (p.name !== "FakeDM" || canUseFakeDM()));
+    const managed = MANAGED_PLUGINS.filter(p => Plugins[p.name] && (p.name !== "FakeDM" || canUseFakeDM()) && (p.name !== "PictureRequest" || isRealDebugOwner()));
     const enabledCount = managed.filter(p => isManagedPluginEnabled(p.name)).length;
     const tools = [
         { key: "profile_img", title: "Profile Image", hint: "ProfileTheme image/target, then a publish code", open: () => openManagedPluginSettings("ProfileTheme"), show: true },

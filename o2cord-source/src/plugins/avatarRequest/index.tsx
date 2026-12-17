@@ -3,43 +3,22 @@
  * Copyright (c) 2026 Ryder
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * AvatarRequest - one friend (REQUESTER) can suggest a new avatar for Ryder.
- *
- * Requester: right-click Ryder > "Change image" > pick a picture > crop it in
- * an "Edit Image" window > Apply. The picture goes to Ryder as a normal DM
- * (marker text + PNG), sent through Discord's own request helper.
- *
- * Ryder: the request pops up like an incoming call - small box at the top
- * centre, the picture in the middle, Accept / Reject under it. Accept sets the
- * picture as his avatar right away (his own click, his own account settings).
- * Reject asks Callie (`-pic-reject <id>` in #callie) to DM the requester
- * "sorry {user} but boss dont want this pic". Requests that arrived while his
- * Discord was closed pop up the next time it opens.
- *
- * "Change image (server)" does the same for Ryder's picture in one server only
- * (shown when right-clicking him inside a server you're both in); accepting it
- * sets his server profile picture there.
- *
- * The other way round, Ryder can suggest a new picture or banner to anyone from
- * debug o2 ("[ picture request ]"); they get the same box and their answer is
- * sent back to him. Everyone else: no menu item, and only DMs from Ryder (or,
- * for Ryder, from the friend) are ever looked at.
+ * AvatarRequest: the receiving side of picture requests. A request is a DM
+ * (marker + picture) from someone allowed to send them; it pops up in a
+ * call-style box, Accept sets it on your own profile and the answer goes back
+ * in that DM. Only those senders' own DMs are ever read.
  */
 
 import "./styles.css";
 
 import * as DataStore from "@api/DataStore";
-import { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { showNotification } from "@api/Notifications";
 import { Devs } from "@utils/constants";
 import definePlugin from "@utils/types";
-import { chooseFile } from "@utils/web";
 import { User } from "@vencord/discord-types";
-import { ChannelActionCreators, ChannelStore, createRoot, FluxDispatcher, GuildMemberStore, GuildStore, IconUtils, Menu, RestAPI, showToast, SnowflakeUtils, Toasts, UserProfileStore, UserStore, UserUtils, useState } from "@webpack/common";
+import { ChannelActionCreators, ChannelStore, createRoot, FluxDispatcher, GuildStore, IconUtils, RestAPI, showToast, SnowflakeUtils, Toasts, UserProfileStore, UserStore, UserUtils, useState } from "@webpack/common";
 
 import { ChibiFrame, frameFor, SmokeFrame, TerminalFrame } from "@plugins/_core/o2ProfilePopout";
-
-import { openCropModal } from "./CropModal";
 
 const RYDER = String(Devs.Ryder.id);
 const REQUESTER = "1542531988727140477";
@@ -48,8 +27,11 @@ const CALLIE_CHANNEL_ID = "1538034368751083550"; // #callie - Callie reads -pic-
 const HANDLED_KEY = "o2cord.avatarRequest.handled";
 
 const me = () => UserStore.getCurrentUser()?.id;
+/** Who may send picture requests: Ryder, and aloshsaudi (account picture and banner only). */
+const SENDERS = [RYDER, REQUESTER];
+export const canSendPictures = () => SENDERS.includes(me() ?? "");
 
-// ---------------------------------------------------------------- requester
+// ---------------------------------------------------------------- sending
 
 async function dmChannelWith(userId: string): Promise<string | null> {
     const existing = ChannelStore.getDMFromUserId(userId);
@@ -83,41 +65,6 @@ async function sendImage(channelId: string, image: Blob, filename: string, conte
     });
 }
 
-async function sendRequest(png: Blob, guildId?: string) {
-    try {
-        const channelId = await dmChannelWith(RYDER);
-        if (!channelId) throw new Error("no DM");
-        await sendImage(channelId, png, "o2cord-avatar-request.png", guildId
-            ? `${MARKER}:server:${guildId} - asked to change your picture in ${GuildStore.getGuild(guildId)?.name ?? "a server"}`
-            : `${MARKER} - asked to change your picture`);
-        showToast("Sent to Ryder - he'll accept or reject it.", Toasts.Type.SUCCESS);
-    } catch (e: any) {
-        showToast(`Couldn't send it (${e?.body?.code ?? e?.status ?? e?.message ?? "error"}).`, Toasts.Type.FAILURE);
-    }
-}
-
-async function startRequest(guildId?: string) {
-    const file = await chooseFile("image/png,image/jpeg,image/webp,image/gif");
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    openCropModal(url, png => {
-        URL.revokeObjectURL(url);
-        void sendRequest(png, guildId);
-    });
-}
-
-const UserContext: NavContextMenuPatchCallback = (children, { user, guildId }: { user?: User; guildId?: string; }) => {
-    if (user?.id !== RYDER || me() !== REQUESTER) return;
-    // the server option only inside a server Ryder is in
-    const inServer = !!guildId && GuildMemberStore.isMember(guildId, RYDER);
-    children.push(
-        <Menu.MenuGroup>
-            <Menu.MenuItem id="o2-avatar-request" label="Change image" action={() => startRequest()} />
-            {inServer && <Menu.MenuItem id="o2-avatar-request-server" label="Change image (server)" action={() => startRequest(guildId)} />}
-        </Menu.MenuGroup>
-    );
-};
-
 // ------------------------------------------------------- Ryder -> anyone
 // The other way round: Ryder suggests a new picture or banner to someone with
 // o2cord (his PictureRequest plugin sends it). It arrives as a DM from Ryder
@@ -133,14 +80,17 @@ const ANSWER_RE = /^o2cord-pic-answer:(accepted|rejected):(avatar|banner)\b/;
 export type PictureKind = "avatar" | "banner";
 
 export async function sendPictureTo(userId: string, kind: PictureKind, image: Blob, guildId?: string) {
-    if (me() !== RYDER) throw new Error("only Ryder can send these");
+    if (!canSendPictures()) throw new Error("you can't send these");
+    if (guildId && me() !== RYDER) throw new Error("server pictures are Ryder's only");
+    const self = UserStore.getCurrentUser();
+    const sender = me() === RYDER ? "Ryder" : (self as any).globalName || self.username;
     const channelId = await dmChannelWith(userId);
     if (!channelId) throw new Error("couldn't open a DM with them");
     const what = kind === "banner" ? "banner" : "picture";
     const where = guildId ? ` in ${GuildStore.getGuild(guildId)?.name ?? "a server"}` : "";
     await sendImage(
         channelId, image, `o2cord-${kind}.${image.type === "image/gif" ? "gif" : "png"}`,
-        `${FROM_MARKER}:${kind}${guildId ? `:server:${guildId}` : ""} - Ryder wants to change your ${what}${where}. Open Discord with o2cord to accept or reject it.`
+        `${FROM_MARKER}:${kind}${guildId ? `:server:${guildId}` : ""} - ${sender} wants to change your ${what}${where}. Open Discord with o2cord to accept or reject it.`
     );
 }
 
@@ -152,7 +102,7 @@ interface Incoming {
     imageUrl: string;
     from: string;
     kind: PictureKind;
-    /** true = the friend's request to Ryder, false = Ryder's suggestion to someone */
+    /** true = the friend's old-style request to Ryder, false = a PictureRequest */
     toRyder: boolean;
     guildId?: string;
 }
@@ -290,7 +240,7 @@ function CallBox({ req, requester, preview, close }: { req: Incoming; requester?
             <ProfilePreview req={req} owner={preview?.target ?? UserStore.getCurrentUser()} />
             {preview
                 ? <div className="o2-ar-call-note">Preview - this is what {preview.target.username} sees.</div>
-                : !req.toRyder && <div className="o2-ar-call-note">Ryder sees your answer.</div>}
+                : !req.toRyder && <div className="o2-ar-call-note">{name} sees your answer.</div>}
             {preview ? (
                 <div className="o2-ar-call-buttons">
                     <button className="o2-ar-call-btn o2-ar-reject" onClick={close}>Cancel</button>
@@ -309,7 +259,7 @@ function CallBox({ req, requester, preview, close }: { req: Incoming; requester?
 
 /** Ryder's PictureRequest: shows the box exactly as the other person will get it, with Send / Cancel. */
 export function previewPictureRequest(target: User, kind: PictureKind, imageUrl: string, guildId: string | undefined, send: () => void) {
-    const req: Incoming = { messageId: `preview-${Date.now()}`, channelId: "", imageUrl, from: RYDER, kind, toRyder: false, guildId };
+    const req: Incoming = { messageId: `preview-${Date.now()}`, channelId: "", imageUrl, from: me()!, kind, toRyder: false, guildId };
     const host = document.createElement("div");
     host.className = "o2-ar-call-host";
     document.body.append(host);
@@ -355,13 +305,15 @@ function asRequest(message: any, channelId: string): Incoming | null {
     // only ever in the DM between the two of them
     if (author === REQUESTER && me() === RYDER && content.startsWith(MARKER)) {
         if (channelId !== ChannelStore.getDMFromUserId(REQUESTER)) return null;
-    } else if (author === RYDER && me() !== RYDER && FROM_RE.test(content)) {
-        if (channelId !== ChannelStore.getDMFromUserId(RYDER)) return null;
+    } else if (SENDERS.includes(author) && author !== me() && FROM_RE.test(content)) {
+        if (channelId !== ChannelStore.getDMFromUserId(author)) return null;
+        // only Ryder may ask for a server picture
+        if (author !== RYDER && content.match(FROM_RE)![2]) return null;
     } else return null;
 
     const att = message.attachments?.find((a: any) => /^image\//.test(a.content_type ?? "") || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(a.url ?? ""));
     if (!att) return null;
-    const toRyder = author === REQUESTER;
+    const toRyder = content.startsWith(MARKER);
     const from = toRyder ? null : content.match(FROM_RE)!;
     return {
         messageId: message.id,
@@ -391,7 +343,7 @@ function isOurs(message: any, channelId: string | undefined) {
 
 function onAnswer(message: any) {
     const m = message.content.match(ANSWER_RE);
-    if (!m || me() !== RYDER || message.author?.id === RYDER) return;
+    if (!m || !canSendPictures() || message.author?.id === me()) return;
     const who = message.author?.global_name || message.author?.username || "They";
     const what = m[2] === "banner" ? "banner" : "picture";
     showNotification({
@@ -429,29 +381,28 @@ function interceptor(e: any): boolean {
 
 // requests that came while Discord was closed
 async function checkMissed() {
-    const channelId = ChannelStore.getDMFromUserId(me() === RYDER ? REQUESTER : RYDER);
-    if (!channelId) return;
-    try {
-        const { body } = await RestAPI.get({ url: `/channels/${channelId}/messages`, query: { limit: 20 } });
-        const day = Date.now() - 7 * 24 * 3600 * 1000;
-        for (const m of [...(body ?? [])].reverse()) {
-            const req = asRequest(m, channelId);
-            if (req && SnowflakeUtils.extractTimestamp(m.id) > day) queueRequest(req);
-        }
-    } catch { /* try again next launch */ }
+    for (const sender of SENDERS) {
+        if (sender === me()) continue;
+        const channelId = ChannelStore.getDMFromUserId(sender);
+        if (!channelId) continue;
+        try {
+            const { body } = await RestAPI.get({ url: `/channels/${channelId}/messages`, query: { limit: 20 } });
+            const day = Date.now() - 7 * 24 * 3600 * 1000;
+            for (const m of [...(body ?? [])].reverse()) {
+                const req = asRequest(m, channelId);
+                if (req && SnowflakeUtils.extractTimestamp(m.id) > day) queueRequest(req);
+            }
+        } catch { /* try again next launch */ }
+    }
 }
 
 export default definePlugin({
     name: "AvatarRequest",
-    description: "Lets one friend send Ryder a new profile picture, and Ryder suggest a picture or banner to anyone; the other side accepts or rejects it from a call-style box.",
+    description: "Picture requests: you accept or reject a suggested picture or banner from a call-style box.",
     authors: [Devs.Ryder],
     enabledByDefault: true,
     required: true,
     hidden: true,
-
-    contextMenus: {
-        "user-context": UserContext
-    },
 
     // also reachable from the console, to look at the box without sending anything
     previewPictureRequest,
