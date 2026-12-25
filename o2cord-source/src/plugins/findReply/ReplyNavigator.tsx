@@ -8,7 +8,7 @@ import "./styles.css";
 
 import ErrorBoundary from "@components/ErrorBoundary";
 import { Message } from "@vencord/discord-types";
-import { DefaultExtractAndLoadChunksRegex, extractAndLoadChunksLazy, findComponentByCodeLazy, findCssClassesLazy } from "@webpack";
+import { DefaultExtractAndLoadChunksRegex, extractAndLoadChunksLazy, findComponentByCodeLazy } from "@webpack";
 import { React, useRef, useState } from "@webpack/common";
 
 const CloseButton = findComponentByCodeLazy("CLOSE_BUTTON_LABEL");
@@ -16,7 +16,6 @@ import { MutableRefObject } from "react";
 
 import { jumper } from "./index";
 
-const containerStyles = findCssClassesLazy("containerBottom", "containerTop");
 const Paginator = findComponentByCodeLazy('rel:"prev",children:');
 const requirePaginator = extractAndLoadChunksLazy(['name:"SearchResults"'], new RegExp(`name:"StageChannelCall",renderLoader:.+?(?:${DefaultExtractAndLoadChunksRegex.source}).{0,30}?name:"SearchResults"`));
 
@@ -44,7 +43,7 @@ export default function ReplyNavigator({ replies }: { replies: Message[]; }) {
     requirePaginator();
     return (
         <ErrorBoundary>
-            <div ref={ref} className={containerStyles.containerBottom + " vc-findreply-div"} style={{
+            <div ref={ref} className={"vc-findreply-div"} style={{
                 display: visible ? "flex" : "none",
             }}>
                 <Paginator

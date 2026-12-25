@@ -37,7 +37,7 @@ export default definePlugin({
         {
             find: '"plaintext-preview-overflow-menu"',
             replacement: {
-                match: /(,action:\(\)=>{)\i\.current\?\.click\(\),\i\(\)}/,
+                match: /(,action:\(\)=>{)(?:\i\.isPlatformEmbedded\?\i\(\):)?\i\.current\?\.click\(\),\i\(\)}/,
                 replace: "$1$self.saveAttachment(arguments[0].url)}"
             }
         }

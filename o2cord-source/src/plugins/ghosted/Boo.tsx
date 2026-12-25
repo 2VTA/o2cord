@@ -72,7 +72,7 @@ const ChannelWrapperStyles = findCssClassesLazy("muted", "wrapper");
 export function Boo({ channel }: { channel: Channel; }) {
     const { id } = channel;
     const currentUserId = useStateFromStores([UserStore], () => UserStore.getCurrentUser()?.id);
-    const lastMessage: Message = useStateFromStores([MessageStore], () => MessageStore.getMessages(id)?.last());
+    const lastMessage: Message = useStateFromStores([MessageStore], () => MessageStore.getMessages(id)?.last()) as Message;
 
     const [state, setState] = useState({
         isCurrentUser: null as boolean | null,

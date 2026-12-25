@@ -186,12 +186,12 @@ export default definePlugin({
         {
             // Discord builds the typing line in one component; only the single-typer sentence is
             // wrapped, and only an "is typing" in it is swapped (other fixed sentences stay as they are)
-            find: "typingSuggestion]??",
+            find: ".TYPING_INDICATOR_STYLE_SEEN,",
             // TypingTweaks patches this same component for its own purpose
             predicate: () => !isPluginEnabled("TypingTweaks"),
             replacement: {
-                match: /(1===\i\.length\?\i=)(null!=\i\?\i\.intl\.format\(\i\[\i\.typingSuggestion\]\?\?\i\[\i\.\i\.UNSPECIFIED\],\{name:\i\}\):\i\.intl\.format\(\i\.t\.\i,\{a:\i\}\))/,
-                replace: "$1$self.phrase(arguments[0]?.channel,$2)"
+                match: /(?<=typingUsers:\i,[^}]*?channel:(\i),.+?return 1===\i\.length\?)(null!=\i\?\i\.intl\.format\(\(0,\i\.\i\)\(\i\.typingSuggestion\),\{name:\i\}\):\i\.intl\.format\(\i\.t\.\i,\{a:\i\}\))/,
+                replace: "$self.phrase($1,$2)"
             }
         }
     ],

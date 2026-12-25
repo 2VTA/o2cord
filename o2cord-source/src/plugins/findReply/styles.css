@@ -8,6 +8,8 @@
 }
 
 .vc-findreply-div {
+    border-radius: 8px;
+    margin: 0 auto 8px;
     background-color: var(--background-base-lowest);
     display: flex;
     flex-direction: row;

@@ -537,8 +537,8 @@ export default definePlugin({
                     replace: "...$1.props,...$self.getO2NativeBadgeProps($1),$&"
                 },
                 {
-                    match: /(?<=forceOpen:.{0,40}?ariaHidden:!0,)children:(?=.{0,50}?(\i)\.id)/,
-                    replace: "children:$1.component?$self.renderBadgeComponent({...$1}) :"
+                    match: /(?<=fallbackIconSrc:.{0,60}?)children:(?=.{0,50}?(\i)\.id)/,
+                    replace: "children:$1.component?$self.renderBadgeComponent({...$1}):"
                 },
                 // handle onClick and onContextMenu
                 {
@@ -565,8 +565,8 @@ export default definePlugin({
         {
             find: "UserProfileBadgeList",
             replacement: {
-                match: /children:t\.map\(/,
-                replace: "children:(t=$self.mergeO2Badges(t,s?.userId)).map("
+                match: /(?<=shouldGlowTenureBadge:\i,.{0,300}?(\i)\?\.userId.{0,900}?useMemo\(\(\)=>\{let \i=)(\i)(?=;if\(null!=\i\)\{let \i=new Set)/,
+                replace: "$self.mergeO2Badges($2,$1?.userId)"
             }
         }
     ],

@@ -7,10 +7,11 @@
 import "./styles.css";
 
 import { addHeaderBarButton, HeaderBarButton, removeHeaderBarButton } from "@api/HeaderBar";
-import { MessageObject, MessageOptions } from "@api/MessageEvents";
+import { MessageObject, SendMessageOptions } from "@api/MessageEvents";
 import { definePluginSettings } from "@api/Settings";
 import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
+import { DraftType, UploadAttachmentStore } from "@webpack/common";
 
 import { isScheduleModeEnabled, ScheduledMessagesButton, setScheduleModeEnabled } from "./components/ChatBarButton";
 import { CalendarIcon } from "./components/Icons";
@@ -122,18 +123,19 @@ export default definePlugin({
         return <MessageAccessory message={props.message} />;
     },
 
-    async onBeforeMessageSend(channelId: string, messageObj: MessageObject, options: MessageOptions) {
+    async onBeforeMessageSend(channelId: string, messageObj: MessageObject, _options: SendMessageOptions) {
         if (!isScheduleModeEnabled) return;
-        if (!messageObj.content.trim() && !options.uploads?.length) return;
+        const uploads = UploadAttachmentStore.getUploads(channelId, DraftType.ChannelMessage);
+        if (!messageObj.content.trim() && !uploads?.length) return;
 
         setScheduleModeEnabled(false);
 
         let attachments: ScheduledAttachment[] | undefined;
 
-        if (options.uploads?.length) {
+        if (uploads?.length) {
             attachments = [];
 
-            for (const upload of options.uploads) {
+            for (const upload of uploads) {
                 const { file } = upload.item;
 
                 try {

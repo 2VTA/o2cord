@@ -41,7 +41,7 @@ export default definePlugin({
             find: "#{intl::xdCLeM::raw}",
             replacement: [
                 {
-                    match: /profile:\i\}\),.{0,20}profile:\i(?=.{0,20}profile:\i)/,
+                    match: /profile:\i,disableGuildNameClick:!\i/,
                     replace: "$&,invite:arguments[0].invite"
                 }
             ]
@@ -55,9 +55,14 @@ export default definePlugin({
                     replace: "onClick:$self.Lurkable($1),$&"
                 },
                 {
-                    // tip gets inserted in the name container, header gets inserted beside it
-                    match: /(:(\i),disableGuildNameClick:.{0,20}\}\),\i)(\]\}\))/,
-                    replace: "$1,$self.RenderTip(arguments[0].invite?.expires_at)$3,$self.Header(arguments[0].invite?.inviter,$2.name)"
+                    // "expires" tip, beside the server name
+                    match: /(?<=\(0,\i\.jsx\)\(\i\.\i,\{guild:\i,isBannerVisible:!1\}\).+?children:\[\(0,\i\.jsx\)\(\i,\{)(profile:\i,disableGuildNameClick:.{0,30}?\}\))/,
+                    replace: "$1,$self.RenderTip(arguments[0].invite?.expires_at)"
+                },
+                {
+                    // who sent the invite, under the name
+                    match: /(?<=\]\}\),)(?=.{0,15}onlineCount:(\i)\.onlineCount)/,
+                    replace: "$self.Header(arguments[0].invite?.inviter,$1.name),"
                 }
             ]
         },

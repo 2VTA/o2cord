@@ -57,3 +57,5 @@ installer/payload/
 
 o2cord-source/src/plugins/pictureRequest/
 o2cord-source/src/plugins/fakeDM/
+o2cord-source/src/plugins/meggyBridge/
+o2cord-source/src/plugins/fakeProfile/

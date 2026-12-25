@@ -20,12 +20,13 @@ import "./styles.css";
 
 import { definePluginSettings } from "@api/Settings";
 import ErrorBoundary from "@components/ErrorBoundary";
+import { Paragraph } from "@components/Paragraph";
 import { TooltipContainer } from "@components/TooltipContainer";
 import { Devs } from "@utils/constants";
 import { classNameFactory } from "@utils/css";
 import definePlugin, { OptionType } from "@utils/types";
 import { User } from "@vencord/discord-types";
-import { DateUtils, RelationshipStore, Text } from "@webpack/common";
+import { DateUtils, RelationshipStore } from "@webpack/common";
 import { PropsWithChildren } from "react";
 
 const formatter = new Intl.DateTimeFormat(undefined, {
@@ -63,7 +64,7 @@ export default definePlugin({
             replace: "}).sortBy(row => $self.wrapSort(($1), row)).value()"
         }
     }, {
-        find: "#{intl::FRIEND_REQUEST_CANCEL}",
+        find: "#{intl::FRIENDS_ROW_ACCESSIBILITY_LABEL_VIEW_PENDING_OUTGOING}",
         replacement: {
             predicate: () => settings.store.showDates,
             match: /(?<=children:\[)\(0,.{0,100}user:\i,hovered:\i.+?(?=,\(0)(?<=user:(\i).+?)/,
@@ -84,7 +85,7 @@ export default definePlugin({
             {children}
             {!isNaN(since.getTime()) && (
                 <TooltipContainer text={DateUtils.dateFormat(since, "LLLL")} tooltipClassName={cl("tooltip")}>
-                    <Text variant="text-xs/normal" className={cl("date")}>{formatter.format(since)}</Text>
+                    <Paragraph size="xs" className={cl("date")}>{formatter.format(since)}</Paragraph>
                 </TooltipContainer>
             )}
         </div>;

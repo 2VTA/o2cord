@@ -31,6 +31,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.122",
+        date: "December 25, 2026",
+        features: [],
+        fixes: [
+            { text: "o2cord's core moved to the newest Vencord version, so it keeps up with this month's Discord changes." },
+            { text: "About 30 plugins that had quietly stopped working work again, including BetterInvites, Timezones, ClickableRoles, FriendTags, HideServers, ExportMessages, BetterAudioPlayer and RoleColorEverywhere." },
+            { text: "Chat commands added by plugins show up in the list again, and so do plugin buttons next to your name and in the top bar." },
+            { plugin: "KeywordNotify", text: "Rebuilt for the new inbox." },
+            { plugin: "FindReply", text: "The bar that jumps between replies is back." },
+            { text: "New setting: Stay on normal Discord. Keeps Discord from moving you to its new Phoenix app." }
+        ]
+    },
+    {
         version: "1.3.121",
         date: "December 17, 2026",
         features: [],

@@ -85,22 +85,25 @@ const SHOW_NITROSERVER_FEATURE = true;
 const CALLIE_CHANNEL_ID = "1538034368751083550";
 
 const MANAGED_PLUGINS: ManagedPlugin[] = [
-    {
-        name: "ServerCloner",
-        description: "Clone server roles, channels, permissions, icon, and emojis without token or relay sending"
-    },
-    {
-        name: "FakeVoice",
-        description: "Debug-only fake mute and fake deafen controls"
-    },
-    {
-        name: "FastDeleteChannels",
-        description: "Hold the key combo (Ctrl+Shift+Z by default) to show a trash icon on channels you can manage, click it to delete the channel"
-    },
-    {
-        name: "BackgroundMusic",
-        description: "Ryder only: plays a song in the background (YouTube link, audio link or a file on this PC) - the music note in the top bar"
-    },
+    // only in the private build: the public file must not even name them
+    ...(O2CORD_DEBUG ? [
+        {
+            name: "ServerCloner",
+            description: "Clone server roles, channels, permissions, icon, and emojis without token or relay sending"
+        },
+        {
+            name: "FakeVoice",
+            description: "Debug-only fake mute and fake deafen controls"
+        },
+        {
+            name: "FastDeleteChannels",
+            description: "Hold the key combo (Ctrl+Shift+Z by default) to show a trash icon on channels you can manage, click it to delete the channel"
+        },
+        {
+            name: "BackgroundMusic",
+            description: "Ryder only: plays a song in the background (YouTube link, audio link or a file on this PC) - the music note in the top bar"
+        }
+    ] : []),
     {
         name: "FakeDM",
         description: "Button in the text bar: put fake local messages (or a fake call) into a DM or group DM - only you see them"

@@ -20,7 +20,7 @@ import { traceFunction } from "@debug/Tracer";
 import { makeLazy, proxyLazy } from "@utils/lazy";
 import { LazyComponent } from "@utils/lazyReact";
 import { Logger } from "@utils/Logger";
-import { canonicalizeMatch } from "@utils/patches";
+import { canonicalizeMatch, wrapFactorySource } from "@utils/patches";
 import { escapeRegExp } from "@utils/text";
 import type { FluxStore } from "@vencord/discord-types";
 import type { ModuleExports, ModuleFactory, WebpackRequire } from "@vencord/discord-types/webpack";
@@ -55,7 +55,7 @@ export const stringMatches = (s: string, filter: CodeFilter) =>
     );
 
 export function makeClassNameRegex(className: string) {
-    return new RegExp(`(?:\\b|_)${escapeRegExp(className)}(?:\\b|_)`);
+    return new RegExp(`(?<=^|\\s)${escapeRegExp(className)}(?:_\\S*)?(?=$|\\s)`);
 }
 
 export const filters = {
@@ -103,7 +103,13 @@ export const filters = {
         return (m: any) => {
             if (typeof m !== "object") return false;
 
-            const values = Object.values(m);
+            // Some exports might have not been initialized yet due to circular imports, so try catch it.
+            try {
+                var values = Object.values(m);
+            } catch {
+                return false;
+            }
+
             return regexes.every(cls => values.some(v => typeof v === "string" && cls.test(v)));
         };
     }
@@ -134,6 +140,7 @@ const TypedArray = Object.getPrototypeOf(Int8Array);
 const PROXY_CHECK = "is this a proxy that returns values for any key?";
 function shouldIgnoreValue(value: any) {
     if (value == null) return true;
+    if (typeof value !== "object" && typeof value !== "function") return false;
     if (value === window) return true;
     if (value === document || value === document.documentElement) return true;
     if (value[Symbol.toStringTag] === "DOMTokenList" || value[Symbol.toStringTag] === "IntlMessagesProxy") return true;
@@ -702,17 +709,21 @@ export function mapMangledModuleLazy<S extends string>(code: string | RegExp | C
     return proxyLazy(() => mapMangledModule(code, mappers, includeBlacklistedExports));
 }
 
-export const DefaultExtractAndLoadChunksRegex = /(?:(?:Promise\.all\(\[)?((?:\i\.e\("?[^)]+?"?\),?)+?)(?:\]\))?|Promise\.resolve\(\))\.then\(\i\.bind\(\i,"?([^)]+?)"?\)\)/;
-export const ChunkIdsRegex = /\("([^"]+?)"\)/g;
+export const DefaultExtractAndLoadChunksRegex = /(?:(?:Promise\.all\(\[)?((?:\i\.e\("?[^)]+?"?\),?)+?)(?:\]\))?|Promise\.resolve\(\))\.then\(\i\.bind\(\i,"?([^)]+?)"?(?:,[^)]+?)?\)\)/;
+const ChunkIdsRegex = /\((?:"([^"]+?)"|([\de]+?))\)/g;
+
+export function parseChunkIds(rawChunkIds: string): Array<string | number> {
+    return Array.from(rawChunkIds.matchAll(ChunkIdsRegex), m => m[1] ?? Number(m[2]));
+}
 
 /**
  * Extract and load chunks using their entry point
  * @param code An array of all the code the module factory containing the lazy chunk loading must include
  * @param matcher A RegExp that returns the chunk ids array as the first capture group and the entry point id as the second. Defaults to a matcher that captures the first lazy chunk loading found in the module factory
- * @returns A promise that resolves with a boolean whether the chunks were loaded
+ * @returns A promise that resolves with the loaded entry point module or null if it couldn't be loaded
  */
 export async function extractAndLoadChunks(code: CodeFilter, matcher = DefaultExtractAndLoadChunksRegex) {
-    if (IS_ANTI_CRASH_TEST) return false;
+    if (IS_ANTI_CRASH_TEST) return null;
 
     const module = findModuleFactory(...code);
     if (!module) {
@@ -723,7 +734,7 @@ export async function extractAndLoadChunks(code: CodeFilter, matcher = DefaultEx
         if (IS_DEV && !devToolsOpen)
             throw err;
 
-        return false;
+        return null;
     }
 
     const match = String(module).match(canonicalizeMatch(matcher));
@@ -735,7 +746,7 @@ export async function extractAndLoadChunks(code: CodeFilter, matcher = DefaultEx
         if (IS_DEV && !devToolsOpen)
             throw err;
 
-        return false;
+        return null;
     }
 
     const [, rawChunkIds, entryPointId] = match;
@@ -748,17 +759,14 @@ export async function extractAndLoadChunks(code: CodeFilter, matcher = DefaultEx
         if (IS_DEV && !devToolsOpen)
             throw err;
 
-        return false;
+        return null;
     }
 
     const numEntryPoint = Number(entryPointId);
     const entryPoint = Number.isNaN(numEntryPoint) ? entryPointId : String(numEntryPoint);
 
     if (rawChunkIds) {
-        const chunkIds = Array.from(rawChunkIds.matchAll(ChunkIdsRegex)).map(m => {
-            const numChunkId = Number(m[1]);
-            return Number.isNaN(numChunkId) ? m[1] : String(numChunkId);
-        });
+        const chunkIds = parseChunkIds(rawChunkIds);
 
         await Promise.all(chunkIds.map(id => wreq.e(id)));
     }
@@ -771,11 +779,10 @@ export async function extractAndLoadChunks(code: CodeFilter, matcher = DefaultEx
         if (IS_DEV && !devToolsOpen)
             throw err;
 
-        return false;
+        return null;
     }
 
-    wreq(entryPoint);
-    return true;
+    return wreq(entryPoint);
 }
 
 /**
@@ -851,10 +858,7 @@ export function extract(moduleId: PropertyKey) {
     const originalFactory = wreq.m[moduleId];
     if (!originalFactory) return null;
 
-    const originalFactoryCode = String(originalFactory);
-    const isArrowFunction = originalFactoryCode.startsWith("(");
-
-    const wrappedCode = "0," + (!isArrowFunction ? "function" : "") + originalFactoryCode.slice(originalFactoryCode.indexOf("("));
+    const wrappedCode = wrapFactorySource(String(originalFactory));
     const code = `
 // [EXTRACTED] WebpackModule${String(moduleId)}
 // WARNING: This module was extracted to be more easily readable.

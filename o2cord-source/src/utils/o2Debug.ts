@@ -14,7 +14,7 @@ import { Devs } from "./constants";
  * the normal Plugins page). They are also held out of public builds by
  * tools/publish-public-update.ps1, so nobody else gets them at all.
  */
-export const DEBUG_ONLY_PLUGINS = new Set(["ServerCloner", "FakeVoice", "FastDeleteChannels", "BackgroundMusic", "FakeDM"]);
+export const DEBUG_ONLY_PLUGINS = new Set(["FakeDM", ...(O2CORD_DEBUG ? ["ServerCloner", "FakeVoice", "FastDeleteChannels", "BackgroundMusic", "FakeProfile"] : [])]);
 
 /**
  * People Ryder gave "debug o2" to. The list is published by Callie

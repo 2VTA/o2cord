@@ -2264,7 +2264,7 @@ export default definePlugin({
                 {
                     // everywhere else (a message's avatar popout, the side panel) the "+N" is its own button
                     // that opens Discord's badge window directly
-                    match: /(?<=onClick:function\(\)\{let \i=null!=(\i)\?\i\.\i\.getUser\(\i\):null;)(?=\(0,\i\.openBadgeDirectoryModal\)\(\{targetUserId:)/,
+                    match: /(?<=onClick:function\(\)\{(?:\i\(\);)?let \i=null!=(\i)\?\i\.\i\.getUser\(\i\):null;)(?=\(0,\i\.openBadgeDirectoryModal\)\(\{targetUserId:)/,
                     replace: "if($self.openAllBadges($1))return;"
                 }
             ]
@@ -2309,33 +2309,12 @@ export default definePlugin({
         // VIEW_CHANNEL and other permissions. virtualMerge with premiumType:2 corrupted
         // these calculations even with isMe() guard. DomObserver + fakeCurrentUser are enough.
         {
-            find: ".WIDGETS_RTC_UPSELL_COACHMARK)",
-            replacement: {
-                match: /currentUser:(\i)(?=.{0,200}voiceDb)/,
-                replace: "currentUser:$self.fakeCurrentUser($1)"
-            }
-        },
-        {
             find: "DISPLAY_NAME",
             noWarn: true,
             replacement: {
                 match: /(?<=currentUser:\i,user:)(\i)/,
                 replace: "$self.fakeCurrentUser($1)"
             }
-        },
-        {
-            find: "obfuscatedEmail",
-            noWarn: true,
-            replacement: [
-                {
-                    match: /obfuscatedEmail:(\i)/,
-                    replace: "obfuscatedEmail:$self.fakeObfuscatedEmail($1)"
-                },
-                {
-                    match: /obfuscatedPhone:(\i)/,
-                    replace: "obfuscatedPhone:$self.fakeObfuscatedPhone($1)"
-                }
-            ]
         },
         {
             find: "isHoveringOrFocusing",
@@ -2359,32 +2338,6 @@ export default definePlugin({
                 }
             ]
         },
-        {
-            find: "UserAccountSettings",
-            replacement: [
-                {
-                    match: /user:([a-zA-Z0-9_]+),/,
-                    replace: "user:$self.fakeCurrentUser($1),"
-                },
-                {
-                    match: /email:([^,}]+),/,
-                    replace: "email:$self.fakeObfuscatedEmail($1),"
-                }
-            ]
-        },
-        {
-            find: "getObfuscatedEmail",
-            replacement: [
-                {
-                    match: /obfuscatedEmail:([^,}]+)/g,
-                    replace: "obfuscatedEmail:$self.fakeObfuscatedEmail($1)"
-                },
-                {
-                    match: /obfuscatedPhone:([^,}]+)/g,
-                    replace: "obfuscatedPhone:$self.fakeObfuscatedPhone($1)"
-                }
-            ]
-        }
     ],
 
     _copiedUserId: null as string | null,

@@ -392,12 +392,15 @@ export default definePlugin({
             // Discord only draws other people's typing emojis for accounts its experiment is
             // switched on for. The hook call stays (Discord's own bookkeeping), only its answer
             // is forced to "on" so the emojis show on every account with this plugin.
-            find: 'useConfig({location:"TypingUsers"})',
+            find: '-custom-typing-indicator-desktop"',
+            replacement: {
+                match: /(?<=useConfig\(\{location:\i\}\))\.canView/,
+                replace: "$&||!0"
+            }
+        },
+        {
+            find: ".TYPING_INDICATOR_STYLE_SEEN,",
             replacement: [
-                {
-                    match: /(\i)=(\i\.useConfig\(\{location:"TypingUsers"\}\))/,
-                    replace: "$1=($2,!0)"
-                },
                 {
                     // the style a person saved through o2cord wins over the one Discord sends
                     match: /(\i\.\i\.getCustomTypingIndicatorConfig\((\i)\))/,

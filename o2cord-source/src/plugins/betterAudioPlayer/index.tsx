@@ -282,7 +282,7 @@ export default definePlugin({
         {
             find: "}renderPlayIcon(){",
             replacement: {
-                match: /this\.renderAudio\(\):this\.renderVideo\(\)/,
+                match: /this\.renderAudio\(\):this\.renderVideo\(\i?\)/,
                 replace: "$&,$self.renderVisualizer(this)",
             },
         },

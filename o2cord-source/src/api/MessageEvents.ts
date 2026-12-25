@@ -30,38 +30,42 @@ export interface MessageObject {
     tts: boolean;
 }
 
-export interface MessageReplyOptions {
-    messageReference: Message["messageReference"];
+export interface SendMessageOptions {
+    messageReference?: Message["messageReference"];
     allowedMentions?: {
-        parse: Array<string>;
+        parse: string[];
         repliedUser: boolean;
     };
+    location: string;
+    stickerIds?: string[];
+    /** Files to upload with the message, sent along with the draft's own uploads */
+    attachmentsToUpload?: CloudUpload[];
+    alsoForwardToChannelId?: string;
+
+    // If you end up using these, update their type
+    scheduledTimestamp?: unknown;
+    mediaMention?: unknown;
 }
 
-export interface MessageOptions {
-    stickers?: string[];
-    uploads?: CloudUpload[];
-    replyOptions: MessageReplyOptions;
+export interface SendMessageProps {
+    hasStickers: boolean;
+    hasAttachments: boolean;
     content: string;
     channel: Channel;
     type?: any;
     openWarningPopout: (props: any) => any;
 }
 
-export type MessageSendListener = (channelId: string, messageObj: MessageObject, options: MessageOptions) => Promisable<void | { cancel: boolean; }>;
+export type MessageSendListener = (channelId: string, messageObj: MessageObject, options: SendMessageOptions, props: SendMessageProps) => Promisable<void | { cancel: boolean; }>;
 export type MessageEditListener = (channelId: string, messageId: string, messageObj: MessageObject) => Promisable<void | { cancel: boolean; }>;
 
 const sendListeners = new Set<MessageSendListener>();
 const editListeners = new Set<MessageEditListener>();
 
-export async function _handlePreSend(channelId: string, messageObj: MessageObject, options: MessageOptions, replyOptions: MessageReplyOptions) {
-    options.replyOptions = replyOptions;
-    // Discord only says "hasStickers" here now; the ids are in the send options. It is the SAME array that gets sent, so
-    // a listener that empties it (FakeNitro, after turning the sticker into a link) takes the sticker out of the message.
-    options.stickers ??= (replyOptions as { stickerIds?: string[]; } | undefined)?.stickerIds;
+export async function _handlePreSend(channelId: string, messageObj: MessageObject, options: SendMessageOptions, props: SendMessageProps) {
     for (const listener of sendListeners) {
         try {
-            const result = await listener(channelId, messageObj, options);
+            const result = await listener(channelId, messageObj, options, props);
             if (result?.cancel) {
                 return true;
             }

@@ -5,20 +5,36 @@
  */
 
 import { definePluginSettings } from "@api/Settings";
-import { disableStyle, enableStyle } from "@api/Styles";
 import { buildPluginMenuEntries, buildThemeMenuEntries } from "@plugins/vencordToolbox/menu";
 import { Devs } from "@utils/constants";
 import { classNameFactory } from "@utils/css";
+import { getIntlMessage } from "@utils/discord";
 import { Logger } from "@utils/Logger";
 import definePlugin, { OptionType } from "@utils/types";
-import { findCssClassesLazy } from "@webpack";
-import { ComponentDispatch, FocusLock, Menu, useEffect, useRef } from "@webpack/common";
-import type { HTMLAttributes, ReactNode } from "react";
-
-import fullHeightStyle from "./fullHeightContext.css?managed";
+import { DefaultExtractAndLoadChunksRegex, extractAndLoadChunksLazy, findCssClassesLazy } from "@webpack";
+import { ComponentDispatch, FocusLock, loadUserSettingsModal, Menu, useEffect, useRef } from "@webpack/common";
+import type { HTMLAttributes, ReactElement, ReactNode } from "react";
 
 const cl = classNameFactory("");
 const Classes = findCssClassesLazy("animating", "baseLayer", "bg", "layer", "layers");
+const logger = new Logger("BetterSettings");
+
+function createSettingsLayerLoader(name: string) {
+    const marker = `name:"${name}"`;
+    return extractAndLoadChunksLazy(
+        [marker],
+        new RegExp(String.raw`createPromise:\(\)=>${DefaultExtractAndLoadChunksRegex.source},webpackId:[^,]+,${marker}`)
+    );
+}
+
+const loadChannelSettingsLayer = createSettingsLayerLoader("ChannelSettings");
+const loadGuildSettingsLayer = createSettingsLayerLoader("GuildSettings");
+const loadGuildSettings = extractAndLoadChunksLazy(['type:"GUILD_SETTINGS_INIT"']);
+
+const loadSettingsContextMenu = extractAndLoadChunksLazy(
+    ["handleOpenSettingsContextMenu="],
+    new RegExp(`handleOpenSettingsContextMenu=.{0,200}?await ${DefaultExtractAndLoadChunksRegex.source}`)
+);
 
 const settings = definePluginSettings({
     disableFade: {
@@ -80,31 +96,14 @@ export default definePlugin({
     authors: [Devs.Kyuuhachi],
     tags: ["Appearance", "Customisation", "Organisation"],
     settings,
-
-    start() {
-        if (settings.store.organizeMenu)
-            enableStyle(fullHeightStyle);
-    },
-
-    stop() {
-        disableStyle(fullHeightStyle);
-    },
-
     patches: [
         {
             find: "this.renderArtisanalHack()",
-            replacement: [
-                {
-                    match: /class (\i)(?= extends \i\.PureComponent.+?static contextType=.+?jsx\)\(\1,\{mode:)/,
-                    replace: "var $1=$self.Layer;class VencordPatchedOldFadeLayer",
-                    predicate: () => settings.store.disableFade
-                },
-                { // Lazy-load contents
-                    match: /createPromise:\(\)=>([^:}]*?),webpackId:"?\d+"?,name:(?!="CollectiblesShop")"[^"]+"/g,
-                    replace: "$&,_:$1",
-                    predicate: () => settings.store.eagerLoad
-                }
-            ]
+            replacement: {
+                match: /class (\i)( extends \i\.PureComponent.+?jsx\)\(\1,\{mode:)/,
+                replace: "var $1=$self.Layer;class VencordPatchedOldFadeLayer$2"
+            },
+            predicate: () => settings.store.disableFade
         },
         { // For some reason standardSidebarView also has a small fade-in
             find: 'minimal:"contentColumnMinimal"',
@@ -135,32 +134,42 @@ export default definePlugin({
             predicate: () => settings.store.disableFade
         },
         { // Disable initial and exit delay for settings menu
-            find: "headerId:void 0,headerIdIsManaged:!1",
-            replacement: {
-                match: /let (\i)=300/,
-                replace: "let $1=0"
-            },
+            find: '||"replace"===',
+            replacement: [
+                {
+                    match: /300(?=\*!\i)/g,
+                    replace: "0"
+                },
+                {
+                    match: /(?<=setTimeout\(\(\)=>\i\(\),)300(?=\))/,
+                    replace: "0"
+                }
+            ],
             predicate: () => settings.store.disableFade
-        },
-        { // Load menu TOC eagerly
-            find: "handleOpenSettingsContextMenu=",
-            replacement: {
-                match: /(?=handleOpenSettingsContextMenu=.{0,100}?null!=\i&&.{0,100}?(await [^};]*?\)\)))/,
-                replace: "_vencordBetterSettingsEagerLoad=(async ()=>$1)();"
-            },
-            predicate: () => settings.store.eagerLoad
         },
         { // Settings cog context menu
             find: "#{intl::USER_SETTINGS_ACTIONS_MENU_LABEL}",
             predicate: () => settings.store.organizeMenu,
             replacement: [
                 {
-                    match: /children:\[(\i),(?<=\1=(?:function|.{0,30}\.openUserSettings).+?)/, // TODO .{0,30}\.openUserSettings is stable compat
+                    match: /children:\[(\i),(?<=\1=function.+?)/,
                     replace: "children:[$self.transformSettingsEntries($1),",
                 },
             ]
         },
     ],
+
+    start() {
+        if (!settings.store.eagerLoad) return;
+
+        Promise.all([
+            loadUserSettingsModal(),
+            loadSettingsContextMenu(),
+            loadChannelSettingsLayer(),
+            loadGuildSettingsLayer(),
+            loadGuildSettings()
+        ]).catch(error => logger.error("Failed to preload settings", error));
+    },
 
     // This is the very outer layer of the entire ui, so we can't wrap this in an ErrorBoundary
     // without possibly also catching unrelated errors of children.
@@ -170,14 +179,14 @@ export default definePlugin({
         try {
             [FocusLock.$$vencordGetWrappedComponent(), ComponentDispatch, Classes.layer].forEach(e => e.test);
         } catch {
-            new Logger("BetterSettings").error("Failed to find some components");
+            logger.error("Failed to find some components");
             return props.children;
         }
 
         return <Layer {...props} />;
     },
 
-    transformSettingsEntries(list) {
+    transformSettingsEntries(list: ReactElement<any>[]): ReactNode[] {
         const items: ReactNode[] = [];
 
         for (const item of list) {
@@ -194,9 +203,13 @@ export default definePlugin({
                         {children}
                     </Menu.MenuItem>
                 );
-            } else if (key.endsWith("_section") && props.label) {
+            } else if (key === "user_section" || (key?.endsWith("_section") && props.label)) {
+                const label = key === "user_section"
+                    ? getIntlMessage("USER_SETTINGS")
+                    : props.label;
+
                 items.push(
-                    <Menu.MenuItem key={key} label={props.label} id={props.label}>
+                    <Menu.MenuItem key={key} label={label} id={label}>
                         {this.transformSettingsEntries(props.children)}
                     </Menu.MenuItem>
                 );
