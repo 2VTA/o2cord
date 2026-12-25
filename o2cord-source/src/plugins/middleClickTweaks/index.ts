@@ -103,7 +103,7 @@ export default definePlugin({
             // Detects paste events triggered by the "browser" outside of input fields.
             find: 'document.addEventListener("paste",',
             replacement: {
-                match: /(?<=\.useEffect\(\(\)=>\{function \i\((\i)\)\{)(?=let \i=\1\.clipboardData)/,
+                match: /(?<=\.useEffect\(\(\)=>\{function \i\((\i)\)\{)(?=let \i=\1\.clipboardData|.{0,120}?GLOBAL_CLIPBOARD_PASTE)/,
                 replace: "if($1.target.tagName===\"BUTTON\"||$self.isPastingDisabled(false)){$1.preventDefault?.();$1.stopPropagation?.();return;};"
             }
         },
