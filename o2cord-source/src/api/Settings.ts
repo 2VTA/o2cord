@@ -66,8 +66,6 @@ export interface Settings {
     | undefined;
     windowsMaterial: "none" | "mica" | "tabbed" | "acrylic";
     disableMinSize: boolean;
-    /** keep Discord from moving this PC to its new app by itself (o2cord for Phoenix is a separate program) */
-    blockPhoenix: boolean;
     winNativeTitleBar: boolean;
     plugins: {
         [plugin: string]: {
@@ -111,7 +109,6 @@ const DefaultSettings: Settings = {
     macosVibrancyStyle: undefined,
     windowsMaterial: "none",
     disableMinSize: false,
-    blockPhoenix: true,
     winNativeTitleBar: false,
     plugins: {},
 

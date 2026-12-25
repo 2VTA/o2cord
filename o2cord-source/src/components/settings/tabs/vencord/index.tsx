@@ -44,7 +44,7 @@ import o2BreadImage from "./o2BreadImage";
 
 const O2_DEV_ID = String(Devs.Ryder.id);
 
-type BoolKey = "useQuickCss" | "enableReactDevtools" | "frameless" | "winNativeTitleBar" | "transparent" | "winCtrlQ" | "disableMinSize" | "blockPhoenix";
+type BoolKey = "useQuickCss" | "enableReactDevtools" | "frameless" | "winNativeTitleBar" | "transparent" | "winCtrlQ" | "disableMinSize";
 
 function askRestart() {
     openModal(props => (
@@ -227,7 +227,6 @@ function VencordSettings() {
                             {showMaterial && <Row title="Background effect" sub="See-through blur behind Discord - needs a restart"><MaterialPicker /></Row>}
                             {IS_DISCORD_DESKTOP && IS_WINDOWS && <Row title="Windows title bar" sub="Use Windows' own bar instead of Discord's"><SettingSwitch k="winNativeTitleBar" restart /></Row>}
                             {IS_DISCORD_DESKTOP && <Row title="Any window size" sub="Lets you make the window smaller than Discord allows"><SettingSwitch k="disableMinSize" restart /></Row>}
-                            {IS_DISCORD_DESKTOP && <Row title="Stay on normal Discord" sub="Stops Discord from moving you to its new app (Phoenix) by itself"><SettingSwitch k="blockPhoenix" restart /></Row>}
                             {IS_WINDOWS && <Row title="Ctrl+Q closes Discord" sub="Like Alt+F4"><SettingSwitch k="winCtrlQ" restart /></Row>}
                         </div>
                     </section>

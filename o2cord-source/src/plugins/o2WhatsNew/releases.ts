@@ -31,6 +31,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.123",
+        date: "December 26, 2026",
+        features: [],
+        fixes: [
+            { text: "o2cord no longer keeps you on normal Discord. When Discord moves you to its new app (Phoenix), o2cord disappears there: install o2cord for Phoenix from the o2cord website." }
+        ]
+    },
+    {
         version: "1.3.122",
         date: "December 25, 2026",
         features: [],
