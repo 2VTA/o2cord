@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.121",
-    "hash":  "public-20261217211446",
+    "version":  "1.3.122",
+    "hash":  "public-20261225202048",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.121",
+    "message":  "o2cord 1.3.122",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",
