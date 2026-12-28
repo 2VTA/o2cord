@@ -17,7 +17,7 @@
 */
 
 import { app } from "electron";
-import { existsSync, mkdirSync, readdirSync, renameSync, statSync, watch, writeFileSync } from "original-fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, watch, writeFileSync } from "original-fs";
 import { basename, dirname, join } from "path";
 
 function isNewer($new: string, old: string) {
@@ -55,14 +55,16 @@ function patchLatest() {
 
         console.info("[o2cord] Detected Host Update. Repatching...");
 
-        renameSync(app, _app);
-        mkdirSync(app);
-        writeFileSync(join(app, "package.json"), JSON.stringify({
+        // the loader is built beside app.asar and swapped in, so being ended halfway can't leave Discord without one
+        const loader = app + ".new";
+        rmSync(loader, { recursive: true, force: true });
+        mkdirSync(loader);
+        writeFileSync(join(loader, "package.json"), JSON.stringify({
             name: "discord",
             main: "index.js"
         }));
         // if o2cord's files are ever missing, start plain Discord instead of hanging on its splash window
-        writeFileSync(join(app, "index.js"), `const fs = require("fs");
+        writeFileSync(join(loader, "index.js"), `const fs = require("fs");
 const path = require("path");
 const patcher = ${JSON.stringify(join(__dirname, "patcher.js"))};
 if (fs.existsSync(patcher)) require(patcher);
@@ -74,6 +76,13 @@ else {
     require(require.main.filename);
 }
 `);
+        renameSync(app, _app);
+        try {
+            renameSync(loader, app);
+        } catch (err) {
+            renameSync(_app, app);
+            throw err;
+        }
     } catch (err) {
         console.error("[o2cord] Failed to repatch latest host update", err);
     }
@@ -87,7 +96,7 @@ function watchForHostUpdate() {
     try {
         watch(join(dirname(process.execPath), ".."), { persistent: false }, () => {
             clearTimeout(timer);
-            timer = setTimeout(patchLatest, 2000);
+            timer = setTimeout(patchLatest, 300);
         }).on("error", err => console.error("[o2cord] Stopped watching for host updates", err));
     } catch (err) {
         console.error("[o2cord] Can't watch for host updates", err);
@@ -97,6 +106,11 @@ function watchForHostUpdate() {
 }
 
 watchForHostUpdate();
+// a version that arrived while the last run was being ended
+patchLatest();
+
+// Shutting down or signing out of Windows ends Discord without any of the quit events below
+app.on("browser-window-created", (_, win) => win.on("session-end", patchLatest));
 
 // Try to patch latest on before-quit
 // Discord's Win32 updater will call app.quit() on restart and open new version on will-quit

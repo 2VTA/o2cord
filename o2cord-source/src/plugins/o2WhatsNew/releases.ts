@@ -31,6 +31,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
     {
+        version: "1.3.124",
+        date: "December 28, 2026",
+        features: [],
+        fixes: [
+            { text: "o2cord stays installed more reliably: an update that gets interrupted no longer leaves half a file behind, and a new Discord version is patched even while the PC is shutting down." }
+        ]
+    },
+    {
         version: "1.3.123",
         date: "December 26, 2026",
         features: [],

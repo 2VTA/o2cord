@@ -7,12 +7,12 @@ import { fetchBuffer, fetchJson } from "@main/utils/http";
 import { IpcEvents } from "@shared/IpcEvents";
 import { VENCORD_USER_AGENT } from "@shared/vencordUserAgent";
 import { ipcMain } from "electron";
-import { writeFile } from "fs/promises";
 import { join } from "path";
 
 import gitHash from "~git-hash";
 
 import { serializeErrors, VENCORD_FILES } from "./common";
+import { writeUpdateFiles } from "./writeUpdate";
 
 interface O2cordUpdateManifest {
     version?: string;
@@ -109,7 +109,7 @@ async function applyUpdates() {
         })] as const;
     }));
 
-    await Promise.all(downloads.map(([file, contents]) => writeFile(file, contents)));
+    await writeUpdateFiles(downloads);
     pendingManifest = null;
     return true;
 }

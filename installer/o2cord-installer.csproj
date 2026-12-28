@@ -11,7 +11,7 @@
     <PathMap>$(MSBuildProjectDirectory)=installer</PathMap>
     <AssemblyName>o2cord-Installer</AssemblyName>
     <RootNamespace>O2cordInstaller</RootNamespace>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <FileVersion>1.4.1.0</FileVersion>
     <AssemblyVersion>1.4.1.0</AssemblyVersion>
     <Company>o2cord</Company>
