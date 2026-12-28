@@ -12,7 +12,9 @@ static class Start
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new InstallerForm(commandLineArgs));
+        // "--updated": the older installer just started this one in its place, so it doesn't look for an update again.
+        var updated = commandLineArgs.Contains("--updated");
+        Application.Run(new InstallerForm(commandLineArgs.Where(arg => arg != "--updated").ToArray(), updated));
     }
 }
 
@@ -56,7 +58,7 @@ sealed partial class InstallerForm : Form
     private static string AppVersion => Application.ProductVersion.Split('+')[0];
     private const int TargetRowWidthFallback = 860;
 
-    public InstallerForm(string[] commandLineArgs)
+    public InstallerForm(string[] commandLineArgs, bool justUpdated = false)
     {
         Text = IsDebugBuild() ? "o2cord Installer Debug" : "o2cord Installer";
         var icon = LoadLogoIcon();
@@ -352,6 +354,8 @@ sealed partial class InstallerForm : Form
 
         if (commandLineArgs.Length > 0)
             Shown += (_, _) => BeginInvoke(new Action(() => RunCommandLine(commandLineArgs)));
+        else if (!IsDebugBuild())
+            Shown += (_, _) => BeginInvoke(new Action(() => Open(justUpdated)));
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -829,8 +833,11 @@ sealed partial class InstallerForm : Form
 
         try
         {
-            return File.ReadAllText(package).Contains("o2cord", StringComparison.OrdinalIgnoreCase)
-                && File.ReadAllText(index).Contains("patcher.js", StringComparison.OrdinalIgnoreCase);
+            // o2cord's own re-patch after a Discord update names the package "discord"; its patcher path still says o2cord.
+            var loader = File.ReadAllText(index);
+            return loader.Contains("patcher.js", StringComparison.OrdinalIgnoreCase)
+                && (loader.Contains("o2cord", StringComparison.OrdinalIgnoreCase)
+                    || File.ReadAllText(package).Contains("o2cord", StringComparison.OrdinalIgnoreCase));
         }
         catch
         {

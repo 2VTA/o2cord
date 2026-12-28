@@ -11,9 +11,9 @@
     <PathMap>$(MSBuildProjectDirectory)=installer</PathMap>
     <AssemblyName>o2cord-Installer</AssemblyName>
     <RootNamespace>O2cordInstaller</RootNamespace>
-    <Version>1.4.2</Version>
-    <FileVersion>1.4.1.0</FileVersion>
-    <AssemblyVersion>1.4.1.0</AssemblyVersion>
+    <Version>1.4.3</Version>
+    <FileVersion>1.4.3.0</FileVersion>
+    <AssemblyVersion>1.4.3.0</AssemblyVersion>
     <Company>o2cord</Company>
     <Product>o2cord Installer</Product>
     <Description>Installs or repairs o2cord for Discord Stable, PTB, and Canary.</Description>
@@ -25,6 +25,11 @@
        badge/title and the green phosphor palette (public stays amber). -->
   <PropertyGroup Condition="'$(O2Debug)' == 'true'">
     <DefineConstants>$(DefineConstants);INSTALLER_DEBUG</DefineConstants>
+  </PropertyGroup>
+
+  <!-- test builds only: the update is looked for at O2_UPDATE_TEST_URL -->
+  <PropertyGroup Condition="'$(O2UpdateTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);UPDATE_TEST</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

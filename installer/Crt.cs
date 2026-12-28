@@ -476,6 +476,9 @@ sealed class CrtDialog : Form
     private readonly bool alert;
     private readonly long start = Crt.Now;
     private readonly RoundedButton ok = new();
+    // Countdown() only: the dialog accepts itself when this time comes.
+    private long deadline;
+    private string label = "OK";
 
     private CrtDialog(string title, string message, bool alert)
     {
@@ -497,7 +500,7 @@ sealed class CrtDialog : Form
         ok.Location = new Point(ClientSize.Width - 140 - 26, ClientSize.Height - 40 - 22);
         ok.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
         ok.Kind = alert ? CrtButtonKind.Alert : CrtButtonKind.Primary;
-        ok.Click += (_, _) => Close();
+        ok.Click += (_, _) => { DialogResult = DialogResult.OK; Close(); };
         Controls.Add(ok);
         AcceptButton = ok;
         CancelButton = ok;
@@ -519,6 +522,19 @@ sealed class CrtDialog : Form
 
     private void OnTick()
     {
+        if (deadline > 0)
+        {
+            var left = deadline - Crt.Now;
+            var text = $"{label} ({Math.Max(1, (left + 999) / 1000)})";
+            if (ok.Text != text) ok.Text = text;
+            if (left <= 0)
+            {
+                deadline = 0;
+                DialogResult = DialogResult.OK;
+                Close();
+                return;
+            }
+        }
         if (IsHandleCreated) Invalidate(new Rectangle(0, 0, ClientSize.Width, ok.Top - 4));
     }
 
@@ -568,6 +584,24 @@ sealed class CrtDialog : Form
         if (regions.Length == 0) return new PointF(rect.X, rect.Y);
         var b = regions[0].GetBounds(g);
         return new PointF(b.Right, b.Top);
+    }
+
+    // True when the main button is pressed or the time runs out; false for the second button or the window's X.
+    public static bool Countdown(IWin32Window owner, string title, string message, string accept, string? cancel, int seconds)
+    {
+        using var dialog = new CrtDialog(title, message, false) { label = accept, deadline = Crt.Now + seconds * 1000L };
+        dialog.ok.Text = $"{accept} ({seconds})";
+        dialog.ok.Width = 210;
+        dialog.ok.Left = dialog.ClientSize.Width - dialog.ok.Width - 26;
+        if (cancel is not null)
+        {
+            var no = new RoundedButton { Text = cancel, Size = new Size(140, 40), Kind = CrtButtonKind.Quiet, DialogResult = DialogResult.Cancel };
+            no.Location = new Point(dialog.ok.Left - no.Width - 12, dialog.ok.Top);
+            no.Anchor = dialog.ok.Anchor;
+            dialog.Controls.Add(no);
+            dialog.CancelButton = no;
+        }
+        return dialog.ShowDialog(owner) == DialogResult.OK;
     }
 
     public static void Show(IWin32Window? owner, string title, string message, bool alert = false)
