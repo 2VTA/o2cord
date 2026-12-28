@@ -4,8 +4,10 @@ using System.Diagnostics;
 // the Discord that is open, restarts it and closes. With o2cord already there, the window with every action stays.
 sealed partial class InstallerForm
 {
+    // Phoenix's o2cord files stay after somebody goes back to the classic app, so they only count while Phoenix is in use.
     private bool HasO2cord() =>
-        variants.Any(variant => FindTarget(variant)?.IsPatched == true) || (HasPhoenix && File.Exists(PhoenixStarter));
+        variants.Any(variant => FindTarget(variant)?.IsPatched == true)
+        || (HasPhoenix && File.Exists(PhoenixStarter) && (StableOpensPhoenix() || (FindPhoenix() is { } phoenix && IsRunning(phoenix))));
 
     // The classic app and Phoenix are both Discord.exe under one folder, so the path tells them apart.
     private static bool IsRunning(InstallTarget target)
