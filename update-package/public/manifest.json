@@ -1,8 +1,8 @@
 {
-    "version":  "1.3.124",
-    "hash":  "public-20261228042734",
+    "version":  "1.3.125",
+    "hash":  "public-20270102072031",
     "author":  "o2cord",
-    "message":  "o2cord 1.3.124",
+    "message":  "o2cord 1.3.125: channel icons in the o2cord server",
     "notes":  [
                   "Public o2cord update package",
                   "ussro2 backgrounds are loaded from backgrounds.json beside this manifest",
